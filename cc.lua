@@ -62,7 +62,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     if button then round(obj, 9) end
     return obj
 end
-local title = text(panel, "Drag", "FRUIT RADAR", 14, 5, 177, 36, 15, mint)
+local title = text(panel, "Drag", "FRUIT RADAR v4.1", 14, 5, 177, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local fold = text(panel, "Fold", "−", 196, 6, 32, 32, 21, light, true)
@@ -101,7 +101,7 @@ end
 local function updateUptime()
     if age == nil then
         uptime.TextColor3 = pending and muted or amber
-        uptime.Text = "RoPro • " .. lookup
+        uptime.Text = "v4.1 • RoPro • " .. lookup
         return
     end
     local t = math.floor(age + math.max(0, time() - sampledAt))
@@ -169,7 +169,7 @@ local function fetchAge()
     describe(data, "", 2)
     local info = #keys == 0 and "JSON rỗng" or table.concat(keys, ", ")
     warn("[Radar] RoPro 200 • " .. info)
-    finish(reason or info)
+    finish("200 • " .. (reason or info))
 end
 task.delay(10, function() finish("Quá 10 giây") end)
 task.defer(function()
@@ -421,7 +421,7 @@ local function refresh()
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and short or "FRUIT RADAR"
+    title.Text = compact and ("v4.1 • " .. short) or "FRUIT RADAR v4.1"
     summary.Text = short
     status.TextColor3 = muted
     if not Settings.esp and not Settings.collect then
