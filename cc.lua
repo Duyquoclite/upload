@@ -65,7 +65,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.5", 14, 5, 101, 36, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.6", 14, 5, 101, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 120, 6, 32, 32, 13, amber, true)
@@ -110,11 +110,16 @@ local function fmtClock(sec)
     return string.format("%02dh %02dm %02ds", math.floor(t / 3600), math.floor(t / 60) % 60, t % 60)
 end
 local function updateUptime()
-    local srv = workspace.DistributedGameTime
-    local cli = math.max(0, time() - first)
-    local cycle = 14400 - (math.floor(math.max(0, srv)) % 14400)
-    uptime.TextColor3 = mint
-    uptime.Text = "Server Uptime: " .. fmtClock(srv) .. "\nTime in Server: " .. fmtClock(cli) .. "\nFist/Chalice (4h): " .. fmtClock(cycle)
+    local srv, now = workspace.DistributedGameTime, time()
+    local cli = math.max(0, now - first)
+    if math.abs(srv - now) > 5 then
+        local cycle = 14400 - (math.floor(math.max(0, srv)) % 14400)
+        uptime.TextColor3 = mint
+        uptime.Text = "Server Uptime: " .. fmtClock(srv) .. "\nTime in Server: " .. fmtClock(cli) .. "\nFist/Chalice (4h): " .. fmtClock(cycle)
+    else
+        uptime.TextColor3 = amber
+        uptime.Text = "Time in Server: " .. fmtClock(cli) .. "\nServer Uptime: Cần API theo JobId\n(Game không cấp tuổi server ở client)"
+    end
 end
 local compact = false
 local function layout(x, y)
@@ -359,7 +364,7 @@ local function refresh()
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.5 • " .. short) or "RADAR v4.5"
+    title.Text = compact and ("v4.6 • " .. short) or "RADAR v4.6"
     summary.Text = short
     status.TextColor3 = muted
     if not Settings.esp and not Settings.collect then
