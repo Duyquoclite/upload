@@ -422,19 +422,27 @@ bind(reload.Activated, function()
     status.Text = "Đang cập nhật script..."
     status.TextColor3 = amber
     task.spawn(function()
-        local url = SCRIPT_URL .. "?t=" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
-        local ok, src = pcall(function() return game:HttpGet(url) end)
-        if not ok or type(src) ~= "string" or #src == 0 then
+        local function fetch(u)
+            local ok, res = pcall(function() return game:HttpGet(u) end)
+            if ok and type(res) == "string" and #res > 0 then return res end
             local req = request or http_request
             if type(req) == "function" then
-                local rOk, res = pcall(req, {Url = url, Method = "GET"})
-                if rOk and type(res) == "table" and tonumber(res.StatusCode) == 200 then
-                    ok, src = true, res.Body
+                local rOk, r = pcall(req, {Url = u, Method = "GET"})
+                if rOk and type(r) == "table" and tonumber(r.StatusCode) == 200 and type(r.Body) == "string" and #r.Body > 0 then
+                    return r.Body
                 end
             end
+            return nil
         end
+        local url = SCRIPT_URL .. "?t=" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
+        local api = fetch("https://api.github.com/repos/Duyquoclite/upload/commits/main?_=" .. tostring(os.time()))
+        local sha = api and api:match('"sha"%s*:%s*"([0-9a-f]+)"')
+        if sha then
+            url = "https://raw.githubusercontent.com/Duyquoclite/upload/" .. sha .. "/cc.lua"
+        end
+        local src = fetch(url)
         if not alive then return end
-        if not ok or type(src) ~= "string" or #src == 0 then
+        if type(src) ~= "string" or #src == 0 then
             reloading, reload.Text = false, "↻"
             status.Text, status.TextColor3 = "Lỗi tải bản mới", amber
             return
