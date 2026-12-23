@@ -3,7 +3,7 @@
 local Settings = {
     esp = true,
     collect = false,
-    speed = 100, -- studs per second
+    speed = 1000, -- studs per second
     retryAfter = 12,          -- seconds before trying an inaccessible fruit again
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
 }
@@ -89,7 +89,7 @@ local autoButton, paintAuto = toggle("Collect", "Tự nhặt trái", 98)
 local summary = text(panel, "Summary", "", 15, 147, 250, 24, 14, light)
 local status = text(panel, "Status", "", 15, 171, 250, 23, 12, muted)
 local uptime = text(panel, "Uptime", "Tuổi server  •  Chờ dữ liệu", 15, 196, 250, 24, 13, mint)
--- Experimental RoPro lookup. Sends only the public instance ID as a query parameter.
+-- Experimental RoPro lookup. Sends only the public instance ID as form data.
 local age, sampledAt
 local lookup = "Đang tải…"
 local pending = true
@@ -113,16 +113,18 @@ local function fetchAge()
     local id = game.JobId
     if not id or id == "" then return finish("Thiếu JobId") end
     local http = game:GetService("HttpService")
-    local url = "https://api.ropro.io/getServerAge.php?serverId=" .. http:UrlEncode(id)
-    local body
-    if type(request) == "function" then
-        local response = request({Url = url, Method = "GET"})
-        local code = tonumber(response.StatusCode)
-        if code and code ~= 200 then return finish("HTTP " .. tostring(code)) end
-        body = response.Body
-    else
-        body = game:HttpGet(url)
-    end
+    -- Experimental form field, unverified.
+    local send = request or http_request
+    if type(send) ~= "function" then return finish("Không hỗ trợ POST") end
+    local response = send({
+        Url = "https://api.ropro.io/getServerAge.php",
+        Method = "POST",
+        Headers = {["Content-Type"] = "application/x-www-form-urlencoded"},
+        Body = "serverId=" .. http:UrlEncode(id),
+    })
+    local code = tonumber(response.StatusCode)
+    if code ~= 200 then return finish("POST HTTP " .. tostring(code or "?")) end
+    local body = response.Body
     if type(body) ~= "string" or body == "" then return finish("Phản hồi rỗng") end
     local ok, data = pcall(http.JSONDecode, http, body)
     if not ok or type(data) ~= "table" then return finish("Sai định dạng") end
@@ -208,6 +210,9 @@ local function forgetLabel(entry)
         entry.tag, entry.label = nil, nil
     end
 end
+local function meters(studs)
+    return string.format("%.1f m", studs * 0.28)
+end
 local function mark(item, entry, distance, targeted)
     if not Settings.esp then forgetLabel(entry) return end
     if not entry.tag then
@@ -222,7 +227,7 @@ local function mark(item, entry, distance, targeted)
         round(entry.label, 9)
     end
     local caption = item.Name == "Fruit" and "Trái" or item.Name
-    if distance then caption = caption .. "  ·  " .. math.floor(distance + 0.5) .. " studs" end
+    if distance then caption = caption .. "  ·  " .. meters(distance) end
     entry.label.Text = caption
     entry.label.TextColor3 = targeted and amber or mint
 end
@@ -315,7 +320,7 @@ local function follow(job)
     local distance = (goal - root.Position).Magnitude
     if distance > 1 then
         job.phase = "Đang bay"
-        job.tween = Tween:Create(root, TweenInfo.new(distance / Settings.speed,
+        job.tween = Tween:Create(root, TweenInfo.new(math.max(0.04, distance / Settings.speed),
             Enum.EasingStyle.Linear), {CFrame = CFrame.new(goal) * root.CFrame.Rotation})
         job.tween:Play()
         local result = job.tween.Completed:Wait()
@@ -374,7 +379,7 @@ local function refresh()
         start(choice, hum, root)
     end
     local short = count .. " trái"
-    if nearest then short = short .. "  •  " .. math.floor(closest + 0.5) .. " studs" end
+    if nearest then short = short .. "  •  " .. meters(closest) end
     title.Text = compact and short or "FRUIT RADAR"
     summary.Text = short
     status.TextColor3 = muted
