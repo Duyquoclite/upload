@@ -14,6 +14,8 @@ local Input = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
 local guiName = "FruitRadarLocalUI"
+local env = (type(getgenv) == "function" and getgenv()) or _G
+if type(env.FruitRadarStop) == "function" then pcall(env.FruitRadarStop) end
 local old = playerGui:FindFirstChild(guiName)
 if old then old:Destroy() end
 
@@ -62,7 +64,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     if button then round(obj, 9) end
     return obj
 end
-local title = text(panel, "Drag", "FRUIT RADAR v4.2", 14, 5, 177, 36, 15, mint)
+local title = text(panel, "Drag", "FRUIT RADAR v4.3", 14, 5, 177, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local fold = text(panel, "Fold", "−", 196, 6, 32, 32, 21, light, true)
@@ -350,7 +352,7 @@ local function refresh()
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.2 • " .. short) or "FRUIT RADAR v4.2"
+    title.Text = compact and ("v4.3 • " .. short) or "FRUIT RADAR v4.3"
     summary.Text = short
     status.TextColor3 = muted
     if not Settings.esp and not Settings.collect then
@@ -390,20 +392,28 @@ bind(autoButton.Activated, function()
     refresh()
 end)
 
-local function shutdown()
+local stopFn
+local function shutdown(clearCache)
     if not alive then return end
     alive = false
+    if env.FruitRadarStop == stopFn then env.FruitRadarStop = nil end
+    if clearCache then
+        player:SetAttribute("RadarObservedAt", nil)
+        player:SetAttribute("RadarObservedJob", nil)
+    end
     for _, watch in pairs(watchers) do watch:Disconnect() end
     stop()
     for _, connection in ipairs(connections) do connection:Disconnect() end
     for _, entry in pairs(fruits) do forgetLabel(entry) end
     table.clear(fruits)
+    if gui.Parent then gui:Destroy() end
 end
+stopFn = function() shutdown(false) end
+env.FruitRadarStop = stopFn
 bind(close.Activated, function()
-    shutdown()
-    gui:Destroy()
+    shutdown(true)
 end)
-bind(gui.Destroying, shutdown)
+bind(gui.Destroying, stopFn)
 paintESP(Settings.esp)
 paintAuto(Settings.collect)
 local nextClock = 0
