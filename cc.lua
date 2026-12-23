@@ -65,12 +65,15 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "FRUIT RADAR v4.4", 14, 5, 139, 36, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.5", 14, 5, 101, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
+local copyBtn = text(panel, "CopyLog", "CP", 120, 6, 32, 32, 13, amber, true)
 local reload = text(panel, "Reload", "↻", 158, 6, 32, 32, 18, mint, true)
 local fold = text(panel, "Fold", "−", 196, 6, 32, 32, 21, light, true)
 local close = text(panel, "Close", "×", 234, 6, 32, 32, 21, light, true)
+copyBtn.Font = Enum.Font.GothamBold
+copyBtn.TextXAlignment = Enum.TextXAlignment.Center
 reload.TextXAlignment = Enum.TextXAlignment.Center
 fold.TextXAlignment = Enum.TextXAlignment.Center
 close.TextXAlignment = Enum.TextXAlignment.Center
@@ -356,7 +359,7 @@ local function refresh()
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.4 • " .. short) or "FRUIT RADAR v4.4"
+    title.Text = compact and ("v4.5 • " .. short) or "RADAR v4.5"
     summary.Text = short
     status.TextColor3 = muted
     if not Settings.esp and not Settings.collect then
@@ -457,6 +460,38 @@ bind(reload.Activated, function()
         shutdown(true)
         task.spawn(fn)
     end)
+end)
+bind(copyBtn.Activated, function()
+    local out = {
+        string.format("PlaceId=%s JobId=%s", tostring(game.PlaceId), tostring(game.JobId)),
+        string.format("DGT=%.2f time=%.2f Now=%.2f", workspace.DistributedGameTime, time(), workspace:GetServerTimeNow()),
+    }
+    local svcs = {workspace, game:GetService("ReplicatedStorage"), game:GetService("Lighting"), player}
+    for _, svc in ipairs(svcs) do
+        local okA, attrs = pcall(function() return svc:GetAttributes() end)
+        if okA and type(attrs) == "table" then
+            for k, v in pairs(attrs) do
+                out[#out+1] = string.format("ATTR %s.%s=%s", svc.Name, tostring(k), tostring(v))
+            end
+        end
+    end
+    for _, svc in ipairs({workspace, game:GetService("ReplicatedStorage"), game:GetService("Lighting")}) do
+        for _, d in ipairs(svc:GetDescendants()) do
+            if #out >= 80 then break end
+            if d:IsA("NumberValue") or d:IsA("IntValue") or d:IsA("StringValue") or d:IsA("BoolValue") then
+                local n = d.Name:lower()
+                if n:find("time") or n:find("age") or n:find("uptime") or n:find("start") or n:find("server") or n:find("chest") or n:find("moon") or n:find("fist") or n:find("chalice") then
+                    out[#out+1] = string.format("VAL %s=%s", d:GetFullName(), tostring(d.Value))
+                end
+            end
+        end
+    end
+    local txt = table.concat(out, "\n")
+    local cp = setclipboard or toclipboard or (Clipboard and Clipboard.set)
+    if type(cp) == "function" then pcall(cp, txt) end
+    if type(writefile) == "function" then pcall(writefile, "radar_debug.txt", txt) end
+    status.Text = "Đã copy log (" .. #out .. " dòng)!"
+    status.TextColor3 = mint
 end)
 bind(close.Activated, function()
     shutdown(true)
