@@ -88,105 +88,25 @@ local espButton, paintESP = toggle("ESP", "ESP trái", 48)
 local autoButton, paintAuto = toggle("Collect", "Tự nhặt trái", 98)
 local summary = text(panel, "Summary", "", 15, 147, 250, 24, 14, light)
 local status = text(panel, "Status", "", 15, 171, 250, 23, 12, muted)
-local uptime = text(panel, "Uptime", "Tuổi server  •  Chờ dữ liệu", 15, 196, 250, 24, 13, mint)
--- Experimental RoPro lookup. Sends only the public instance ID as form data.
-local age, sampledAt
-local lookup = "Đang tải…"
-local pending = true
-local function finish(message, seconds)
-    if not pending or not alive or gui.Parent ~= playerGui then return end
-    pending = false
-    lookup, age, sampledAt = message, seconds, time()
-end
+local uptime = text(panel, "Uptime", "Server Uptime: 00:00:00\nTime in Server: 00:00:00", 15, 196, 250, 56, 13, mint)
+uptime.TextWrapped = true
+uptime.TextTruncate = Enum.TextTruncate.None
 local first = player:GetAttribute("RadarObservedAt")
 if player:GetAttribute("RadarObservedJob") ~= game.JobId or type(first) ~= "number" or first > time() then
     first = time()
     player:SetAttribute("RadarObservedAt", first)
     player:SetAttribute("RadarObservedJob", game.JobId)
 end
+local function fmtClock(sec)
+    local t = math.floor(math.max(0, sec))
+    return string.format("%02dh %02dm %02ds", math.floor(t / 3600), math.floor(t / 60) % 60, t % 60)
+end
 local function updateUptime()
-    local now = time()
-    local observed = math.max(0, now - first)
-    local estimate = age and age + math.max(0, now - sampledAt)
-    local valid = estimate and estimate >= observed
-    local t = math.floor(valid and estimate or observed)
-    local clock = string.format("%02d:%02d:%02d", math.floor(t / 3600), math.floor(t / 60) % 60, t % 60)
-    uptime.TextColor3 = valid and mint or amber
-    if valid then
-        uptime.Text = "Tuổi server (RoPro) ≈ " .. clock
-    else
-        uptime.Text = "Đã theo dõi " .. clock .. "\nRoPro • " .. (estimate and "Mốc giờ mâu thuẫn" or lookup)
-    end
+    local srv = workspace.DistributedGameTime
+    local cli = math.max(0, time() - first)
+    uptime.TextColor3 = mint
+    uptime.Text = "Server Uptime: " .. fmtClock(srv) .. "\nTime in Server: " .. fmtClock(cli)
 end
-local function fetchAge()
-    local id = game.JobId
-    if not id or id == "" then return finish("Thiếu JobId") end
-    local http = game:GetService("HttpService")
-    -- Experimental form field, unverified.
-    local send = request or http_request
-    if type(send) ~= "function" then return finish("Không hỗ trợ POST") end
-    local response = send({
-        Url = "https://api.ropro.io/getServerAge.php",
-        Method = "POST",
-        Headers = {["Content-Type"] = "application/x-www-form-urlencoded"},
-        Body = "serverId=" .. http:UrlEncode(id),
-    })
-    local code = tonumber(response.StatusCode)
-    if code ~= 200 then return finish("POST HTTP " .. tostring(code or "?")) end
-    local body = response.Body
-    if type(body) ~= "string" or body == "" then return finish("Phản hồi rỗng") end
-    local ok, data = pcall(http.JSONDecode, http, body)
-    if not ok or type(data) ~= "table" then return finish("Sai định dạng") end
-    if data.error or data.success == false then return finish("API báo lỗi") end
-    local keys, reason = {}, nil
-    local function read(row, prefix)
-        if type(row) ~= "table" then return end
-        if row.serverId and row.serverId ~= id then reason = "Sai serverId" return end
-        if row.jobId and row.jobId ~= id then reason = "Sai JobId" return end
-        if row.error or row.success == false then reason = "API báo lỗi" return end
-        for _, field in ipairs({"ageSeconds","serverAgeSeconds","uptimeSeconds","age","Age"}) do
-            local raw = row[field]
-            if raw ~= nil then
-                local n = tonumber(raw)
-                if n and n == n and n >= 0 and n < 31536000 then
-                    return n, prefix .. field
-                end
-                reason = field .. " không hợp lệ"
-            end
-        end
-    end
-    local n, source = read(data, "")
-    for _, key in ipairs({"data","result","server",id,1}) do
-        if n or reason then break end
-        local row = data[key]
-        if key == 1 and (type(row) ~= "table" or (row.jobId ~= id and row.serverId ~= id)) then break end
-        n, source = read(row, key == id and "JobId." or tostring(key) .. ".")
-    end
-    if n then
-        print("[Radar] RoPro • " .. source)
-        return finish("", n)
-    end
-    local function describe(row, prefix, depth)
-        for key, value in pairs(row) do
-            if #keys >= 12 then return end
-            local name = type(key) == "string" and #key <= 24 and key:match("^[%a_][%w_]*$") or "[]"
-            local path = prefix .. name
-            keys[#keys+1] = path .. "=" .. type(value)
-            if depth > 0 and type(value) == "table" then describe(value, path .. ".", depth-1) end
-        end
-    end
-    describe(data, "", 2)
-    local info = #keys == 0 and "Chưa có tuổi server" or table.concat(keys, ", ")
-    warn("[Radar] RoPro 200 • " .. info)
-    finish("200 • " .. (reason or info))
-end
-task.delay(10, function() finish("Quá 10 giây") end)
-task.defer(function()
-    if not pcall(fetchAge) then finish("Lỗi truy cập HTTP") end
-end)
-uptime.TextWrapped = true
-uptime.TextTruncate = Enum.TextTruncate.None
-uptime.Size = offset(250, 56)
 local compact = false
 local function layout(x, y)
     local bounds = gui.AbsoluteSize
