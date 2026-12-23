@@ -47,7 +47,7 @@ local function round(obj, px)
     make("UICorner", obj, {CornerRadius = UDim.new(0, px)})
 end
 local panel = make("Frame", gui, {
-    Name = "Panel", Size = offset(280, 264), BackgroundColor3 = ink,
+    Name = "Panel", Size = offset(280, 278), BackgroundColor3 = ink,
     BorderSizePixel = 0, Active = true, ClipsDescendants = true,
 })
 round(panel, 14)
@@ -65,7 +65,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "FRUIT RADAR v4.3", 14, 5, 139, 36, 15, mint)
+local title = text(panel, "Drag", "FRUIT RADAR v4.4", 14, 5, 139, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local reload = text(panel, "Reload", "↻", 158, 6, 32, 32, 18, mint, true)
@@ -93,7 +93,7 @@ local espButton, paintESP = toggle("ESP", "ESP trái", 48)
 local autoButton, paintAuto = toggle("Collect", "Tự nhặt trái", 98)
 local summary = text(panel, "Summary", "", 15, 147, 250, 24, 14, light)
 local status = text(panel, "Status", "", 15, 171, 250, 23, 12, muted)
-local uptime = text(panel, "Uptime", "Server Uptime: 00:00:00\nTime in Server: 00:00:00", 15, 196, 250, 56, 13, mint)
+local uptime = text(panel, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 15, 196, 250, 68, 13, mint)
 uptime.TextWrapped = true
 uptime.TextTruncate = Enum.TextTruncate.None
 local first = player:GetAttribute("RadarObservedAt")
@@ -109,14 +109,15 @@ end
 local function updateUptime()
     local srv = workspace.DistributedGameTime
     local cli = math.max(0, time() - first)
+    local cycle = 14400 - (math.floor(math.max(0, srv)) % 14400)
     uptime.TextColor3 = mint
-    uptime.Text = "Server Uptime: " .. fmtClock(srv) .. "\nTime in Server: " .. fmtClock(cli)
+    uptime.Text = "Server Uptime: " .. fmtClock(srv) .. "\nTime in Server: " .. fmtClock(cli) .. "\nFist/Chalice (4h): " .. fmtClock(cycle)
 end
 local compact = false
 local function layout(x, y)
     local bounds = gui.AbsoluteSize
     if bounds.X < 1 or bounds.Y < 1 then return end
-    local height = compact and 44 or 264
+    local height = compact and 44 or 278
     scale.Scale = math.min(1, bounds.X / 280, bounds.Y / height)
     panel.Size = offset(280, height)
     panel.Position = offset(
@@ -355,7 +356,7 @@ local function refresh()
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.3 • " .. short) or "FRUIT RADAR v4.3"
+    title.Text = compact and ("v4.4 • " .. short) or "FRUIT RADAR v4.4"
     summary.Text = short
     status.TextColor3 = muted
     if not Settings.esp and not Settings.collect then
