@@ -62,7 +62,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     if button then round(obj, 9) end
     return obj
 end
-local title = text(panel, "Drag", "FRUIT RADAR v4.1", 14, 5, 177, 36, 15, mint)
+local title = text(panel, "Drag", "FRUIT RADAR v4.2", 14, 5, 177, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local fold = text(panel, "Fold", "−", 196, 6, 32, 32, 21, light, true)
@@ -98,16 +98,25 @@ local function finish(message, seconds)
     pending = false
     lookup, age, sampledAt = message, seconds, time()
 end
+local first = player:GetAttribute("RadarObservedAt")
+if player:GetAttribute("RadarObservedJob") ~= game.JobId or type(first) ~= "number" or first > time() then
+    first = time()
+    player:SetAttribute("RadarObservedAt", first)
+    player:SetAttribute("RadarObservedJob", game.JobId)
+end
 local function updateUptime()
-    if age == nil then
-        uptime.TextColor3 = pending and muted or amber
-        uptime.Text = "v4.1 • RoPro • " .. lookup
-        return
+    local now = time()
+    local observed = math.max(0, now - first)
+    local estimate = age and age + math.max(0, now - sampledAt)
+    local valid = estimate and estimate >= observed
+    local t = math.floor(valid and estimate or observed)
+    local clock = string.format("%02d:%02d:%02d", math.floor(t / 3600), math.floor(t / 60) % 60, t % 60)
+    uptime.TextColor3 = valid and mint or amber
+    if valid then
+        uptime.Text = "Tuổi server (RoPro) ≈ " .. clock
+    else
+        uptime.Text = "Đã theo dõi " .. clock .. "\nRoPro • " .. (estimate and "Mốc giờ mâu thuẫn" or lookup)
     end
-    local t = math.floor(age + math.max(0, time() - sampledAt))
-    uptime.TextColor3 = mint
-    uptime.Text = string.format("Tuổi server (RoPro) ≈ %02d:%02d:%02d",
-        math.floor(t / 3600), math.floor(t / 60) % 60, t % 60)
 end
 local function fetchAge()
     local id = game.JobId
@@ -167,7 +176,7 @@ local function fetchAge()
         end
     end
     describe(data, "", 2)
-    local info = #keys == 0 and "JSON rỗng" or table.concat(keys, ", ")
+    local info = #keys == 0 and "Chưa có tuổi server" or table.concat(keys, ", ")
     warn("[Radar] RoPro 200 • " .. info)
     finish("200 • " .. (reason or info))
 end
@@ -421,7 +430,7 @@ local function refresh()
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.1 • " .. short) or "FRUIT RADAR v4.1"
+    title.Text = compact and ("v4.2 • " .. short) or "FRUIT RADAR v4.2"
     summary.Text = short
     status.TextColor3 = muted
     if not Settings.esp and not Settings.collect then
