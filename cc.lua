@@ -45,7 +45,7 @@ local function round(obj, px)
     make("UICorner", obj, {CornerRadius = UDim.new(0, px)})
 end
 local panel = make("Frame", gui, {
-    Name = "Panel", Size = offset(280, 232), BackgroundColor3 = ink,
+    Name = "Panel", Size = offset(280, 264), BackgroundColor3 = ink,
     BorderSizePixel = 0, Active = true, ClipsDescendants = true,
 })
 round(panel, 14)
@@ -129,19 +129,60 @@ local function fetchAge()
     local ok, data = pcall(http.JSONDecode, http, body)
     if not ok or type(data) ~= "table" then return finish("Sai định dạng") end
     if data.error or data.success == false then return finish("API báo lỗi") end
-    local n = tonumber(data.age or data.Age)
-    if not n or n ~= n or n < 0 or n >= 31536000 then return finish("Thiếu tuổi hợp lệ") end
-    finish("", n)
+    local keys, reason = {}, nil
+    local function read(row, prefix)
+        if type(row) ~= "table" then return end
+        if row.serverId and row.serverId ~= id then reason = "Sai serverId" return end
+        if row.jobId and row.jobId ~= id then reason = "Sai JobId" return end
+        if row.error or row.success == false then reason = "API báo lỗi" return end
+        for _, field in ipairs({"ageSeconds","serverAgeSeconds","uptimeSeconds","age","Age"}) do
+            local raw = row[field]
+            if raw ~= nil then
+                local n = tonumber(raw)
+                if n and n == n and n >= 0 and n < 31536000 then
+                    return n, prefix .. field
+                end
+                reason = field .. " không hợp lệ"
+            end
+        end
+    end
+    local n, source = read(data, "")
+    for _, key in ipairs({"data","result","server",id,1}) do
+        if n or reason then break end
+        local row = data[key]
+        if key == 1 and (type(row) ~= "table" or (row.jobId ~= id and row.serverId ~= id)) then break end
+        n, source = read(row, key == id and "JobId." or tostring(key) .. ".")
+    end
+    if n then
+        print("[Radar] RoPro • " .. source)
+        return finish("", n)
+    end
+    local function describe(row, prefix, depth)
+        for key, value in pairs(row) do
+            if #keys >= 12 then return end
+            local name = type(key) == "string" and #key <= 24 and key:match("^[%a_][%w_]*$") or "[]"
+            local path = prefix .. name
+            keys[#keys+1] = path .. "=" .. type(value)
+            if depth > 0 and type(value) == "table" then describe(value, path .. ".", depth-1) end
+        end
+    end
+    describe(data, "", 2)
+    local info = #keys == 0 and "JSON rỗng" or table.concat(keys, ", ")
+    warn("[Radar] RoPro 200 • " .. info)
+    finish(reason or info)
 end
 task.delay(10, function() finish("Quá 10 giây") end)
 task.defer(function()
     if not pcall(fetchAge) then finish("Lỗi truy cập HTTP") end
 end)
+uptime.TextWrapped = true
+uptime.TextTruncate = Enum.TextTruncate.None
+uptime.Size = offset(250, 56)
 local compact = false
 local function layout(x, y)
     local bounds = gui.AbsoluteSize
     if bounds.X < 1 or bounds.Y < 1 then return end
-    local height = compact and 44 or 232
+    local height = compact and 44 or 264
     scale.Scale = math.min(1, bounds.X / 280, bounds.Y / height)
     panel.Size = offset(280, height)
     panel.Position = offset(
