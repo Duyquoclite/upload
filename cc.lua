@@ -64,11 +64,14 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     if button then round(obj, 9) end
     return obj
 end
-local title = text(panel, "Drag", "FRUIT RADAR v4.3", 14, 5, 177, 36, 15, mint)
+local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
+local title = text(panel, "Drag", "FRUIT RADAR v4.3", 14, 5, 139, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
+local reload = text(panel, "Reload", "↻", 158, 6, 32, 32, 18, mint, true)
 local fold = text(panel, "Fold", "−", 196, 6, 32, 32, 21, light, true)
 local close = text(panel, "Close", "×", 234, 6, 32, 32, 21, light, true)
+reload.TextXAlignment = Enum.TextXAlignment.Center
 fold.TextXAlignment = Enum.TextXAlignment.Center
 close.TextXAlignment = Enum.TextXAlignment.Center
 
@@ -410,6 +413,42 @@ local function shutdown(clearCache)
 end
 stopFn = function() shutdown(false) end
 env.FruitRadarStop = stopFn
+local reloading = false
+bind(reload.Activated, function()
+    if reloading or not alive then return end
+    reloading = true
+    reload.Text = "…"
+    status.Text = "Đang cập nhật script..."
+    status.TextColor3 = amber
+    task.spawn(function()
+        local url = SCRIPT_URL .. "?t=" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
+        local ok, src = pcall(function() return game:HttpGet(url) end)
+        if not ok or type(src) ~= "string" or #src == 0 then
+            local req = request or http_request
+            if type(req) == "function" then
+                local rOk, res = pcall(req, {Url = url, Method = "GET"})
+                if rOk and type(res) == "table" and tonumber(res.StatusCode) == 200 then
+                    ok, src = true, res.Body
+                end
+            end
+        end
+        if not alive then return end
+        if not ok or type(src) ~= "string" or #src == 0 then
+            reloading, reload.Text = false, "↻"
+            status.Text, status.TextColor3 = "Lỗi tải bản mới", amber
+            return
+        end
+        local fn, err = loadstring(src)
+        if type(fn) ~= "function" then
+            reloading, reload.Text = false, "↻"
+            status.Text, status.TextColor3 = "Lỗi biên dịch script", amber
+            warn("Fruit Radar reload:", err)
+            return
+        end
+        shutdown(true)
+        task.spawn(fn)
+    end)
+end)
 bind(close.Activated, function()
     shutdown(true)
 end)
