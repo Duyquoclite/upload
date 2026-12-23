@@ -1,17 +1,15 @@
 -- Fruit Radar | LocalScript, UTF-8. No remote dependencies.
--- Start in StarterPlayerScripts. Toggle ESP and walking separately.
+-- Start in StarterPlayerScripts. Toggle ESP and flight separately.
 local Settings = {
     esp = true,
     collect = false,
-    maxWalk = 2800,           -- studs, keep below Roblox pathfinding's limit
+    speed = 100, -- studs per second
     retryAfter = 12,          -- seconds before trying an inaccessible fruit again
-    scanInterval = 2,         -- shallow reconciliation for renamed / late objects
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
 }
 
 local Players = game:GetService("Players")
-local RunService = game:GetService("RunService")
-local Paths = game:GetService("PathfindingService")
+local Tween = game:GetService("TweenService")
 local Input = game:GetService("UserInputService")
 local player = Players.LocalPlayer
 local playerGui = player:WaitForChild("PlayerGui")
@@ -91,16 +89,52 @@ local autoButton, paintAuto = toggle("Collect", "Tự nhặt trái", 98)
 local summary = text(panel, "Summary", "", 15, 147, 250, 24, 14, light)
 local status = text(panel, "Status", "", 15, 171, 250, 23, 12, muted)
 local uptime = text(panel, "Uptime", "Tuổi server  •  Chờ dữ liệu", 15, 196, 250, 24, 13, mint)
+-- Experimental RoPro lookup. Sends only the public instance ID as a query parameter.
+local age, sampledAt
+local lookup = "Đang tải…"
+local pending = true
+local function finish(message, seconds)
+    if not pending or not alive or gui.Parent ~= playerGui then return end
+    pending = false
+    lookup, age, sampledAt = message, seconds, time()
+end
 local function updateUptime()
-    local start = workspace:GetAttribute("FruitRadarStartedAt")
-    if typeof(start) ~= "number" then
-        uptime.Text = "Tuổi server  •  Chưa có dữ liệu"
+    if age == nil then
+        uptime.TextColor3 = pending and muted or amber
+        uptime.Text = "RoPro • " .. lookup
         return
     end
-    local t = math.max(0, math.floor(workspace:GetServerTimeNow() - start))
-    uptime.Text = string.format("Tuổi server  •  %02d:%02d:%02d",
+    local t = math.floor(age + math.max(0, time() - sampledAt))
+    uptime.TextColor3 = mint
+    uptime.Text = string.format("Tuổi server (RoPro) ≈ %02d:%02d:%02d",
         math.floor(t / 3600), math.floor(t / 60) % 60, t % 60)
 end
+local function fetchAge()
+    local id = game.JobId
+    if not id or id == "" then return finish("Thiếu JobId") end
+    local http = game:GetService("HttpService")
+    local url = "https://api.ropro.io/getServerAge.php?serverId=" .. http:UrlEncode(id)
+    local body
+    if type(request) == "function" then
+        local response = request({Url = url, Method = "GET"})
+        local code = tonumber(response.StatusCode)
+        if code and code ~= 200 then return finish("HTTP " .. tostring(code)) end
+        body = response.Body
+    else
+        body = game:HttpGet(url)
+    end
+    if type(body) ~= "string" or body == "" then return finish("Phản hồi rỗng") end
+    local ok, data = pcall(http.JSONDecode, http, body)
+    if not ok or type(data) ~= "table" then return finish("Sai định dạng") end
+    if data.error or data.success == false then return finish("API báo lỗi") end
+    local n = tonumber(data.age or data.Age)
+    if not n or n ~= n or n < 0 or n >= 31536000 then return finish("Thiếu tuổi hợp lệ") end
+    finish("", n)
+end
+task.delay(10, function() finish("Quá 10 giây") end)
+task.defer(function()
+    if not pcall(fetchAge) then finish("Lỗi truy cập HTTP") end
+end)
 local compact = false
 local function layout(x, y)
     local bounds = gui.AbsoluteSize
@@ -194,7 +228,7 @@ local function mark(item, entry, distance, targeted)
 end
 
 local function register(item)
-    if not alive or not (Settings.esp or Settings.collect) then return end
+    if not alive then return end
     local part = fruitPart(item)
     if not part then return end
     local prev = fruits[item]
@@ -203,19 +237,29 @@ local function register(item)
     fruits[item] = {part = part, retryAt = 0}
 end
 
-local function scan()
-    if not (Settings.esp or Settings.collect) then return end
-    for _, item in ipairs(workspace:GetChildren()) do
-        if item:IsA("Folder") and Settings.folders[item.Name] then
-            for _, child in ipairs(item:GetChildren()) do register(child) end
-        else
-            register(item)
-        end
+-- Maintain the index even while both toggles are off.
+local watchers = {}
+local function added(item)
+    register(item)
+    if not fruits[item] and item.Name:lower():find("fruit",1,true) then
+        task.delay(1, register, item)
     end
 end
-bind(workspace.ChildAdded, register)
+local function observe(item)
+    if item:IsA("Folder") and Settings.folders[item.Name] then
+        if watchers[item] then return end
+        watchers[item] = item.ChildAdded:Connect(added)
+        for _, child in ipairs(item:GetChildren()) do added(child) end
+    else
+        added(item)
+    end
+end
+bind(workspace.ChildAdded, observe)
+bind(workspace.ChildRemoved, function(item)
+    if watchers[item] then watchers[item]:Disconnect() watchers[item] = nil end
+end)
+for _, item in ipairs(workspace:GetChildren()) do observe(item) end
 
--- One walking task at a time. Every yielding step checks that it still owns the route.
 local route
 local function current(job)
     if not alive or gui.Parent ~= playerGui or route ~= job or not Settings.collect
@@ -232,29 +276,7 @@ local function stop()
     if job.prompt and job.prompt.Parent then
         pcall(function() job.prompt:InputHoldEnd() end)
     end
-    if job.hum.Parent and job.moving then job.hum:Move(Vector3.zero, false) end
-end
-
-local function distanceTo(job)
-    return (job.entry.part.Position - job.root.Position).Magnitude
-end
-local function walk(job, point, jump, last)
-    local deadline = time() + math.clamp(
-        (point - job.root.Position).Magnitude / math.max(1, job.hum.WalkSpeed) * 3, 2.5, 9)
-    if jump then job.hum.Jump = true end
-    while current(job) and time() < deadline do
-        local delta = point - job.root.Position
-        local flat = Vector3.new(delta.X, 0, delta.Z)
-        if distanceTo(job) < 2.4 or
-            (flat.Magnitude < (last and 1.1 or 2.5) and math.abs(delta.Y) < 5) then
-            return true
-        end
-        if (job.goal - job.entry.part.Position).Magnitude > 6 then return false end
-        job.moving = true
-        job.hum:Move(flat.Magnitude > 0.05 and flat.Unit or Vector3.zero, false)
-        RunService.RenderStepped:Wait()
-    end
-    return false
+    if job.tween then job.tween:Cancel() end
 end
 
 -- Normal contact handles loose tools. Only use a nearby, enabled pickup prompt.
@@ -262,8 +284,6 @@ local actions = { ["pick up"] = true, pickup = true, collect = true, grab = true
     ["nhặt"] = true, ["nhặt trái"] = true, ["thu thập"] = true }
 local function pickup(job)
     if not current(job) then return end
-    job.hum:Move(Vector3.zero, false)
-    job.moving = false
     job.phase = "Đang chờ nhận trái"
     task.wait(0.35)
     if not current(job) then return end
@@ -290,27 +310,19 @@ end
 
 local function follow(job)
     if not current(job) then return end
-    if distanceTo(job) > 4 then
-        local path = Paths:CreatePath({
-            AgentRadius = 2, AgentHeight = 5, AgentCanJump = true,
-            WaypointSpacing = 5, Costs = {Water = math.huge},
-        })
-        job.path = path
-        path:ComputeAsync(job.root.Position, job.goal)
-        if not current(job) then return end
-        if path.Status ~= Enum.PathStatus.Success then
-            job.failure = "Chưa có đường đi bộ"
-            return
-        end
-        local points = path:GetWaypoints()
-        job.phase = "Đang đi nhặt"
-        for i = 2, #points do
-            local wp = points[i]
-            if not walk(job, wp.Position, wp.Action == Enum.PathWaypointAction.Jump, false) then return end
-        end
+    local root = job.root
+    local goal = job.entry.part.Position + Vector3.new(0, 1, 0)
+    local distance = (goal - root.Position).Magnitude
+    if distance > 1 then
+        job.phase = "Đang bay"
+        job.tween = Tween:Create(root, TweenInfo.new(distance / Settings.speed,
+            Enum.EasingStyle.Linear), {CFrame = CFrame.new(goal) * root.CFrame.Rotation})
+        job.tween:Play()
+        local result = job.tween.Completed:Wait()
+        job.tween = nil
+        if result ~= Enum.PlaybackState.Completed then return end
     end
-    if not current(job) or distanceTo(job) > 7 then return end
-    if walk(job, job.entry.part.Position, false, true) then
+    if current(job) and (root.Position - job.entry.part.Position).Magnitude <= 4 then
         job.failure = "Chưa nhận được trái"
         pickup(job)
     end
@@ -320,13 +332,12 @@ local function start(item, hum, root)
     local entry = fruits[item]
     local job = {
         item = item, entry = entry, hum = hum, root = root,
-        goal = entry.part.Position, phase = "Đang tìm đường",
+        phase = "Chuẩn bị bay",
         failure = "Đường bị chặn",
     }
     route = job
     task.spawn(function()
         local ok, err = pcall(follow, job)
-        if job.path then job.path:Destroy() end
         if route ~= job then return end
         if not ok then
             warn("Fruit Radar: " .. tostring(err))
@@ -346,14 +357,14 @@ local function refresh()
     local count, nearest, closest, choice, best = 0, nil, math.huge, nil, math.huge
     local now = time()
     for item, entry in pairs(fruits) do
-        if not (Settings.esp or Settings.collect) or fruitPart(item) ~= entry.part then
+        if fruitPart(item) ~= entry.part then
             forgetLabel(entry)
             fruits[item] = nil
         else
             count = count + 1
             local distance = root and (entry.part.Position - root.Position).Magnitude
             if distance and distance < closest then nearest, closest = item, distance end
-            if distance and distance < best and distance <= Settings.maxWalk and now >= entry.retryAt then
+            if distance and distance < best and now >= entry.retryAt then
                 choice, best = item, distance
             end
             mark(item, entry, distance, route and route.item == item)
@@ -380,9 +391,6 @@ local function refresh()
     elseif route then
         status.Text = route.phase .. " • " .. route.item.Name
         status.TextColor3 = mint
-    elseif closest > Settings.maxWalk then
-        status.Text = "Quá xa • hãy di chuyển đến gần"
-        status.TextColor3 = amber
     else
         local entry = fruits[nearest]
         local left = math.ceil(math.max(0, entry.retryAt - now))
@@ -394,14 +402,12 @@ end
 bind(espButton.Activated, function()
     Settings.esp = not Settings.esp
     paintESP(Settings.esp)
-    if Settings.esp then scan() end
     refresh()
 end)
 bind(autoButton.Activated, function()
     Settings.collect = not Settings.collect
     paintAuto(Settings.collect)
     if Settings.collect then
-        scan()
         for _, entry in pairs(fruits) do entry.retryAt = 0 end
     else
         stop()
@@ -412,6 +418,7 @@ end)
 local function shutdown()
     if not alive then return end
     alive = false
+    for _, watch in pairs(watchers) do watch:Disconnect() end
     stop()
     for _, connection in ipairs(connections) do connection:Disconnect() end
     for _, entry in pairs(fruits) do forgetLabel(entry) end
@@ -424,14 +431,15 @@ end)
 bind(gui.Destroying, shutdown)
 paintESP(Settings.esp)
 paintAuto(Settings.collect)
-local nextScan = 0
+local nextClock = 0
 while alive and gui.Parent == playerGui do
-    if time() >= nextScan then
-        scan()
-        nextScan = time() + Settings.scanInterval
+    if time() >= nextClock then
+        updateUptime()
+        nextClock = time() + 1
     end
-    updateUptime()
-    refresh()
-    task.wait(0.25)
+    if Settings.collect or Settings.esp then
+        refresh()
+    end
+    task.wait(route and 0.25 or 0.5)
 end
 shutdown()
