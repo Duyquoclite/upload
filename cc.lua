@@ -90,7 +90,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.67", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.68", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -684,7 +684,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.67"
+    title.Text = "RADAR v4.68"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1096,7 +1096,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.67 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.68 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -1114,21 +1114,23 @@ local function doCopy()
     for _, line in ipairs(pvp.spy or {}) do out[#out + 1] = line end
     local ns = env.NetSpyV1
     local fullOut
-    if ns and #ns.logs > 0 then
-        out[#out + 1] = string.format("--- NETSPY on=%s req=%d load=%d bytes=%d ---", tostring(ns.on), ns.nReq, ns.nLoad, ns.totB)
-        for _, l in ipairs(ns.logs) do out[#out + 1] = l end
-        fullOut = {}
-        for _, l in ipairs(out) do fullOut[#fullOut + 1] = l end
-        out[#out + 1] = "--- NETSPY DETAILS ---"
-        local bud = 0
-        for _, it in ipairs(ns.items) do
-            if #it.full <= 8192 or bud + #it.full <= 115000 then
-                out[#out + 1] = it.full
-                bud = bud + #it.full
-            else
-                out[#out + 1] = it.line .. " [FULL IN " .. it.fn .. " - dung Copy Phan]\n" .. it.full:sub(1, 350)
+    if ns then
+        out[#out + 1] = string.format("--- NETSPY on=%s req=%d load=%d bytes=%d diag=[%s] ---", tostring(ns.on), ns.nReq, ns.nLoad, ns.totB, ns.diagStr and ns.diagStr() or "?")
+        if #ns.logs > 0 then
+            for _, l in ipairs(ns.logs) do out[#out + 1] = l end
+            fullOut = {}
+            for _, l in ipairs(out) do fullOut[#fullOut + 1] = l end
+            out[#out + 1] = "--- NETSPY DETAILS ---"
+            local bud = 0
+            for _, it in ipairs(ns.items) do
+                if #it.full <= 8192 or bud + #it.full <= 115000 then
+                    out[#out + 1] = it.full
+                    bud = bud + #it.full
+                else
+                    out[#out + 1] = it.line .. " [FULL IN " .. it.fn .. " - dung Copy Phan]\n" .. it.full:sub(1, 350)
+                end
+                fullOut[#fullOut + 1] = it.full
             end
-            fullOut[#fullOut + 1] = it.full
         end
     end
     local txt = table.concat(out, "\n")
@@ -1618,6 +1620,19 @@ pvp.installHook = function()
     end
     env.PvpIdxV3 = function(self, k, oldIdx)
         if inIdx then return oldIdx(self, k) end
+        local ns = env.NetSpyV1
+        if ns and ns.on and ns.idx and ns.hm and ns.hm[k] and typeof(self) == "Instance" then
+            local co = coroutine.running()
+            if not ns.active[co] then
+                inIdx = true
+                local okCn, cn = pcall(oldIdx, self, "ClassName")
+                local okFn, fn = pcall(oldIdx, self, k)
+                inIdx = false
+                if okCn and (cn == "DataModel" or cn == "HttpService") and okFn and type(fn) == "function" then
+                    return ns.idx(k, fn)
+                end
+            end
+        end
         if k == "Value" then
             local st = env.PvpLockV3
             if st and st.alive and st.on and st.mpVal and self == st.mpVal then
@@ -1729,16 +1744,54 @@ pvp.installHook = function()
     env.PvpHookV3 = true
     local wrap = type(newcclosure) == "function" and newcclosure or function(f) return f end
     local oldIdx, oldNc
-    oldIdx = hookmetamethod(game, "__index", wrap(function(self, k)
+    local okI, rI = pcall(hookmetamethod, game, "__index", wrap(function(self, k)
         local fn = env.PvpIdxV3
         if fn then return fn(self, k, oldIdx) end
         return oldIdx(self, k)
     end))
-    oldNc = hookmetamethod(game, "__namecall", wrap(function(self, ...)
+    if okI and type(rI) == "function" then
+        oldIdx = rI
+        env.PvpIdxDiag = "HMM"
+    else
+        env.PvpIdxDiag = "ERR:" .. tostring(rI)
+        pcall(function()
+            local mt = type(getrawmetatable) == "function" and getrawmetatable(game)
+            if mt and type(mt.__index) == "function" then
+                if type(setreadonly) == "function" then pcall(setreadonly, mt, false) end
+                oldIdx = mt.__index
+                mt.__index = wrap(function(self, k)
+                    local fn = env.PvpIdxV3
+                    if fn then return fn(self, k, oldIdx) end
+                    return oldIdx(self, k)
+                end)
+                env.PvpIdxDiag = "RMT"
+            end
+        end)
+    end
+    local okN, rN = pcall(hookmetamethod, game, "__namecall", wrap(function(self, ...)
         local fn = env.PvpNcV3
         if fn then return fn(self, oldNc, ...) end
         return oldNc(self, ...)
     end))
+    if okN and type(rN) == "function" then
+        oldNc = rN
+        env.PvpNcDiag = "HMM"
+    else
+        env.PvpNcDiag = "ERR:" .. tostring(rN)
+        pcall(function()
+            local mt = type(getrawmetatable) == "function" and getrawmetatable(game)
+            if mt and type(mt.__namecall) == "function" then
+                if type(setreadonly) == "function" then pcall(setreadonly, mt, false) end
+                oldNc = mt.__namecall
+                mt.__namecall = wrap(function(self, ...)
+                    local fn = env.PvpNcV3
+                    if fn then return fn(self, oldNc, ...) end
+                    return oldNc(self, ...)
+                end)
+                env.PvpNcDiag = "RMT"
+            end
+        end)
+    end
 end
 (function()
     if not env.NetSpyRaw then
@@ -1846,12 +1899,48 @@ end
             pcall(emit, tag .. " " .. u, fn or "http", meta, tostring(res or ""))
         end
     end
-    local hm = {HttpGet = "GET", HttpGetAsync = "GET", HttpPost = "POST", HttpPostAsync = "POST", GetAsync = "GET", PostAsync = "POST", RequestAsync = "REQ"}
+    local hm = {HttpGet = "GET", HttpGetAsync = "GET", HttpPost = "POST", HttpPostAsync = "POST", GetAsync = "GET", PostAsync = "POST", RequestAsync = "REQ", httpget = "GET", httpgetasync = "GET", httppost = "POST", httppostasync = "POST", getasync = "GET", postasync = "POST", requestasync = "REQ"}
+    ns.hm = hm
+    ns.diag = {}
+    ns.diagStr = function()
+        local o = {
+            "idx=" .. tostring(env.PvpIdxDiag or "off"),
+            "nc=" .. tostring(env.PvpNcDiag or "off"),
+        }
+        for k, v in pairs(ns.diag) do o[#o + 1] = k .. "=" .. tostring(v) end
+        table.sort(o)
+        return table.concat(o, " ")
+    end
+    local idxWrap = setmetatable({}, {__mode = "k"})
+    ns.idx = function(m, fn)
+        local w = idxWrap[fn]
+        if w then return w end
+        local k = hm[m]
+        w = function(selfObj, ...)
+            local co = coroutine.running()
+            if not ns.on or ns.active[co] then return fn(selfObj, ...) end
+            local a = ns.pack(...)
+            ns.active[co] = true
+            local r = ns.pack(pcall(fn, selfObj, ...))
+            ns.active[co] = nil
+            if k == "REQ" then
+                fmtReqRes("idx." .. m, a[1], r, "req")
+            else
+                fmtReqRes("idx." .. m, {Url = tostring(a[1] or ""), Method = k, Body = k == "POST" and tostring(a[2] or "") or nil}, r, "http")
+            end
+            if not r[1] then error(r[2], 0) end
+            return table.unpack(r, 2, r.n)
+        end
+        idxWrap[fn] = w
+        return w
+    end
     ns.nc = function(self, oldNc, ...)
         local m = getnamecallmethod()
         local k = hm[m]
         if not k then return false end
-        if typeof(self) ~= "Instance" or (self ~= game and self ~= Http) then return false end
+        if typeof(self) ~= "Instance" then return false end
+        local okCn, cn = pcall(function() return self.ClassName end)
+        if not okCn or (cn ~= "DataModel" and cn ~= "HttpService") then return false end
         local co = coroutine.running()
         if ns.active[co] then return false end
         local a = ns.pack(...)
@@ -1922,24 +2011,7 @@ end
                         if ns.on then pcall(emit, "WS_RECV " .. us, "ws", "URL: " .. us .. "\nDIR: RECV", tostring(msg)) end
                     end)
                 end)
-                pcall(function()
-                    if type(w.Send) == "function" then
-                        env.NetHooksV1 = env.NetHooksV1 or {}
-                        if not env.NetHooksV1[w.Send] then
-                            env.NetHooksV1[w.Send] = true
-                            local hf = hookfunction or replaceclosure
-                            if type(hf) == "function" then
-                                local wr = type(newcclosure) == "function" and newcclosure or function(f) return f end
-                                local osend
-                                osend = hf(w.Send, wr(function(s, msg, ...)
-                                    local cb = env.NetCbV1
-                                    if cb and cb.wsSend then return cb.wsSend("ws.Send", osend, s, msg, ...) end
-                                    return osend(s, msg, ...)
-                                end))
-                            end
-                        end
-                    end
-                end)
+                if ns.hookOnce then pcall(function() ns.hookOnce("wsSend", w.Send, "wsSend", w, "Send") end) end
             end
             return table.unpack(r, 2, r.n)
         end,
@@ -1958,38 +2030,97 @@ end
     }
     env.NetHooksV1 = env.NetHooksV1 or {}
     local installed = env.NetHooksV1
-    local hf = hookfunction or replaceclosure
-    local wr = type(newcclosure) == "function" and newcclosure or function(f) return f end
-    local function hookOnce(tag, fn, kind, onOld)
-        if type(hf) ~= "function" or type(fn) ~= "function" or installed[fn] then return end
-        installed[fn] = true
-        pcall(function()
-            local old
-            old = hf(fn, wr(function(...)
+    local genv = type(getgenv) == "function" and getgenv() or nil
+    local hf = hookfunction or hookfunc or replaceclosure or detour_function
+    local wr = type(newcclosure) == "function" and newcclosure or nil
+    local function hookOnce(tag, fn, kind, gTbl, gKey, onOld)
+        if type(fn) ~= "function" and gTbl and gKey and type(gTbl[gKey]) == "function" then
+            fn = gTbl[gKey]
+        end
+        if type(fn) ~= "function" then
+            ns.diag[tag] = "nil"
+            return
+        end
+        if installed[fn] then
+            ns.diag[tag] = installed[fn]
+            return
+        end
+        local old, mode, errMsg
+        if type(hf) == "function" then
+            if wr then
+                local ok1, r1 = pcall(hf, fn, wr(function(...)
+                    local cb = env.NetCbV1
+                    if cb and cb[kind] then return cb[kind](tag, old, ...) end
+                    return old(...)
+                end))
+                if ok1 and type(r1) == "function" then
+                    old, mode = r1, "C"
+                else
+                    errMsg = tostring(r1)
+                end
+            end
+            if not old then
+                local ok2, r2 = pcall(hf, fn, function(...)
+                    local cb = env.NetCbV1
+                    if cb and cb[kind] then return cb[kind](tag, old, ...) end
+                    return old(...)
+                end)
+                if ok2 and type(r2) == "function" then
+                    old, mode = r2, "L"
+                elseif not errMsg then
+                    errMsg = tostring(r2)
+                end
+            end
+        end
+        if old then
+            installed[fn] = mode
+            ns.diag[tag] = mode
+            if onOld then onOld(old) end
+        elseif gTbl and gKey then
+            local orig = fn
+            local rep = function(...)
                 local cb = env.NetCbV1
-                if cb and cb[kind] then return cb[kind](tag, old, ...) end
-                return old(...)
-            end))
-            if onOld and type(old) == "function" then onOld(old) end
-        end)
+                if cb and cb[kind] then return cb[kind](tag, orig, ...) end
+                return orig(...)
+            end
+            local wRep = rep
+            if wr then
+                local okW, rW = pcall(wr, rep)
+                if okW and type(rW) == "function" then wRep = rW end
+            end
+            local okG = pcall(function() gTbl[gKey] = wRep end)
+            if okG then
+                installed[wRep] = "G"
+                ns.diag[tag] = "G"
+                if onOld then onOld(orig) end
+            else
+                ns.diag[tag] = "E:" .. tostring(errMsg or "no_hf"):sub(1, 24)
+            end
+        else
+            ns.diag[tag] = "E:" .. tostring(errMsg or "no_hf"):sub(1, 24)
+        end
     end
+    ns.hookOnce = hookOnce
     ns.install = function()
-        hookOnce("request", request, "req")
-        hookOnce("http_request", http_request, "req")
-        hookOnce("syn.request", syn and syn.request, "req")
-        hookOnce("http.request", http and http.request, "req")
-        hookOnce("fluxus.request", fluxus and fluxus.request, "req")
-        pcall(function() hookOnce("Http.RequestAsync", Http.RequestAsync, "req") end)
-        pcall(function() hookOnce("game.HttpGet", game.HttpGet, "gameHttp") end)
-        pcall(function() hookOnce("game.HttpGetAsync", game.HttpGetAsync, "gameHttp") end)
-        pcall(function() hookOnce("game.HttpPost", game.HttpPost, "gameHttp") end)
-        pcall(function() hookOnce("game.HttpPostAsync", game.HttpPostAsync, "gameHttp") end)
-        hookOnce("loadstring", loadstring, "load")
-        if load ~= loadstring then hookOnce("load", load, "load") end
-        hookOnce("WebSocket.connect", WebSocket and WebSocket.connect, "ws")
-        hookOnce("syn.websocket.connect", syn and syn.websocket and syn.websocket.connect, "ws")
-        hookOnce("writefile", writefile, "file", function(o) rw = o; env.NetSpyRaw.w = o end)
-        hookOnce("appendfile", appendfile, "file", function(o) ra = o; env.NetSpyRaw.a = o end)
+        hookOnce("req", request, "req", genv, "request")
+        hookOnce("hreq", http_request, "req", genv, "http_request")
+        hookOnce("sreq", syn and syn.request, "req", syn, "request")
+        hookOnce("htreq", http and http.request, "req", http, "request")
+        hookOnce("htget", http and http.get, "gameHttp", http, "get")
+        hookOnce("htpost", http and http.post, "gameHttp", http, "post")
+        hookOnce("flreq", fluxus and fluxus.request, "req", fluxus, "request")
+        hookOnce("HttpGet", HttpGet, "gameHttp", genv, "HttpGet")
+        hookOnce("HttpPost", HttpPost, "gameHttp", genv, "HttpPost")
+        pcall(function() hookOnce("HReqA", Http.RequestAsync, "req") end)
+        pcall(function() hookOnce("gHG", game.HttpGet, "gameHttp") end)
+        pcall(function() hookOnce("gHGA", game.HttpGetAsync, "gameHttp") end)
+        pcall(function() hookOnce("gHP", game.HttpPost, "gameHttp") end)
+        hookOnce("ls", loadstring, "load", genv, "loadstring")
+        if load ~= loadstring then hookOnce("ld", load, "load", genv, "load") end
+        hookOnce("ws", WebSocket and WebSocket.connect, "ws", WebSocket, "connect")
+        hookOnce("sws", syn and syn.websocket and syn.websocket.connect, "ws", syn and syn.websocket, "connect")
+        hookOnce("wf", writefile, "file", genv, "writefile", function(o) rw = o; env.NetSpyRaw.w = o end)
+        hookOnce("af", appendfile, "file", genv, "appendfile", function(o) ra = o; env.NetSpyRaw.a = o end)
     end
     local netBtn, paintNet = toggle(pageInfo, "NetSpy", "Bắt Req", 0, 56, 194)
     local partBtn = text(pageInfo, "NetPart", "Copy Phần (0)", 202, 56, 194, 44, 13, light, true)
@@ -2324,9 +2455,11 @@ while alive and gui.Parent == playerGui do
             tool and tool.Name or "Chưa cầm", Settings.longRange and 65 or 20, inRangeCount)
         local ns = env.NetSpyV1
         if ns and ns.refreshBtn then ns.refreshBtn() end
-        infoCard.Text = string.format("PlaceId: %s  •  Players: %d  •  Trái: %d\nJobId: %s\nPhe: %s  •  NetSpy: %d req / %d load (%dKB)",
-            tostring(game.PlaceId), #Players:GetPlayers(), countFruits(), tostring(game.JobId),
-            player.Team and player.Team.Name or "Chưa chọn", ns and ns.nReq or 0, ns and ns.nLoad or 0, ns and math.floor(ns.totB / 1024) or 0)
+        local d = ns and ns.diag or {}
+        infoCard.Text = string.format("PlaceId: %s  •  Players: %d  •  Trái: %d\nNetSpy: %d req / %d load (%dKB)\nHook: nc=%s req=%s ls=%s gHG=%s",
+            tostring(game.PlaceId), #Players:GetPlayers(), countFruits(),
+            ns and ns.nReq or 0, ns and ns.nLoad or 0, ns and math.floor(ns.totB / 1024) or 0,
+            tostring(env.PvpNcDiag or "?"), tostring(d.req or d.hreq or "?"), tostring(d.ls or "?"), tostring(d.gHG or "?"))
         nextClock = time() + 1
     end
     refresh()
