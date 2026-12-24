@@ -15,6 +15,7 @@ local Tween = game:GetService("TweenService")
 local Input = game:GetService("UserInputService")
 local Http = game:GetService("HttpService")
 local Teleport = game:GetService("TeleportService")
+local Gui = game:GetService("GuiService")
 local player = Players.LocalPlayer
 while not player do task.wait(0.1) player = Players.LocalPlayer end
 local playerGui = player:WaitForChild("PlayerGui")
@@ -70,7 +71,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.9", 14, 5, 101, 36, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.10", 14, 5, 101, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 120, 6, 32, 32, 13, amber, true)
@@ -383,7 +384,7 @@ local function refresh()
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.9 • " .. short) or "RADAR v4.9"
+    title.Text = compact and ("v4.10 • " .. short) or "RADAR v4.10"
     summary.Text = short
     if reloading or hopping or time() < statusHoldUntil then return end
     status.TextColor3 = muted
@@ -556,6 +557,49 @@ local function saveVisited(m, id)
     for k, v in pairs(m) do out[#out + 1] = k .. "=" .. tostring(v) end
     pcall(writefile, HOPS_FILE, table.concat(out, "\n"))
 end
+local function findSB()
+    local rs = game:GetService("ReplicatedStorage")
+    local sb = rs:FindFirstChild("__ServerBrowser") or rs:FindFirstChild("__ServerBrowser", true)
+    if sb and sb:IsA("RemoteFunction") then return sb end
+    for _, d in ipairs(rs:GetDescendants()) do
+        if d:IsA("RemoteFunction") and d.Name:lower():find("serverbrowser", 1, true) then return d end
+    end
+    return nil
+end
+local function querySB(sb, visited)
+    if not sb then return nil end
+    local fresh, fallback, mode = {}, {}, nil
+    local function tryPage(p)
+        if not mode then
+            local ok, res = pcall(sb.InvokeServer, sb, p)
+            if ok and type(res) == "table" and next(res) ~= nil then mode = "num" return res end
+            ok, res = pcall(sb.InvokeServer, sb, "get", p)
+            if ok and type(res) == "table" and next(res) ~= nil then mode = "get" return res end
+            return nil
+        end
+        local ok, res = pcall(sb.InvokeServer, sb, mode == "get" and "get" or p, mode == "get" and p or nil)
+        return ok and type(res) == "table" and res or nil
+    end
+    for pg = 1, 5 do
+        local tbl = tryPage(pg)
+        if not tbl then break end
+        for id, info in pairs(tbl) do
+            if type(id) == "string" and id ~= game.JobId and type(info) == "table" then
+                local pl = tonumber(info.Count) or tonumber(info.count) or tonumber(info.Playing) or tonumber(info.playing)
+                local mx = tonumber(info.MaxPlayers) or tonumber(info.maxPlayers) or 12
+                if pl and pl > 0 and pl < mx then
+                    local item = {id = id, playing = pl, maxPlayers = mx, ping = 999}
+                    fallback[#fallback + 1] = item
+                    if not visited[id] then fresh[#fresh + 1] = item end
+                end
+            end
+        end
+        if #fresh >= 20 then break end
+        task.wait(0.1)
+    end
+    local picks = #fresh > 0 and fresh or fallback
+    return #picks > 0 and picks or nil
+end
 local function startHop(sortOrder)
     if hopping or reloading or not alive then return end
     hopping = true
@@ -568,30 +612,35 @@ local function startHop(sortOrder)
             if hopConn then hopConn:Disconnect() hopConn = nil end
             hopping = false
             activeBtn.Text = origTxt
-            if msg and alive then setNotice(msg, col or amber, 4) end
-        end
-        local u = string.format("https://games.roblox.com/v1/games/%s/servers/Public?sortOrder=%s&limit=100&excludeFullGames=true", tostring(game.PlaceId), sortOrder)
-        local body, code = httpGet(u, true)
-        if not alive then return finish() end
-        if code == 429 then return finish("Roblox giới hạn (429), chờ vài giây", amber) end
-        if type(body) ~= "string" or #body == 0 then return finish("Lỗi lấy DS server (" .. tostring(code) .. ")", amber) end
-        local okD, data = pcall(Http.JSONDecode, Http, body)
-        if not okD or type(data) ~= "table" or type(data.data) ~= "table" then
-            return finish("Dữ liệu server không hợp lệ", amber)
+            if msg and alive then setNotice(msg, col or amber, 5) end
         end
         local visited = loadVisited()
-        local fresh, fallback = {}, {}
-        for _, s in ipairs(data.data) do
-            if type(s) == "table" and type(s.id) == "string" and s.id ~= game.JobId then
-                local pl, mx = tonumber(s.playing) or 0, tonumber(s.maxPlayers) or 0
-                if pl > 0 and pl < mx then
-                    fallback[#fallback + 1] = s
-                    if not visited[s.id] then fresh[#fresh + 1] = s end
+        local sb = findSB()
+        local picks = sb and querySB(sb, visited) or nil
+        if not alive then return finish() end
+        if not picks then
+            local u = string.format("https://games.roblox.com/v1/games/%s/servers/Public?sortOrder=%s&limit=100&excludeFullGames=true", tostring(game.PlaceId), sortOrder)
+            local body, code = httpGet(u, true)
+            if not alive then return finish() end
+            if code == 429 then return finish("Roblox giới hạn (429), chờ vài giây", amber) end
+            if type(body) ~= "string" or #body == 0 then return finish("Lỗi lấy DS server (" .. tostring(code) .. ")", amber) end
+            local okD, data = pcall(Http.JSONDecode, Http, body)
+            if not okD or type(data) ~= "table" or type(data.data) ~= "table" then
+                return finish("Dữ liệu server không hợp lệ", amber)
+            end
+            local fresh, fallback = {}, {}
+            for _, s in ipairs(data.data) do
+                if type(s) == "table" and type(s.id) == "string" and s.id ~= game.JobId then
+                    local pl, mx = tonumber(s.playing) or 0, tonumber(s.maxPlayers) or 0
+                    if pl > 0 and pl < mx then
+                        fallback[#fallback + 1] = s
+                        if not visited[s.id] then fresh[#fresh + 1] = s end
+                    end
                 end
             end
+            picks = #fresh > 0 and fresh or fallback
         end
-        local picks = #fresh > 0 and fresh or fallback
-        if #picks == 0 then return finish("Không còn server trống phù hợp", amber) end
+        if not picks or #picks == 0 then return finish("Không còn server trống phù hợp", amber) end
         if sortOrder == "Asc" then
             table.sort(picks, function(a, b)
                 local pa, pb = tonumber(a.playing) or 0, tonumber(b.playing) or 0
@@ -604,20 +653,30 @@ local function startHop(sortOrder)
                 picks[i], picks[j] = picks[j], picks[i]
             end
         end
-        local failReason
+        local failReason, failResult
         hopConn = Teleport.TeleportInitFailed:Connect(function(p, result, msg)
-            if p == player then failReason = (result and result.Name) or tostring(msg or "Failed") end
+            if p == player then
+                failResult = result
+                failReason = (result and result.Name) or tostring(msg or "Failed")
+                pcall(Gui.ClearError, Gui)
+                task.delay(0.2, function() pcall(Gui.ClearError, Gui) end)
+            end
         end)
         local tries = math.min(5, #picks)
         if Settings.autoLoad then syncAutoLoad() end
         for i = 1, tries do
             if not alive then return finish() end
             local s = picks[i]
-            failReason = nil
+            failReason, failResult = nil, nil
             activeBtn.Text = string.format("Vào %d/%d...", i, tries)
             setNotice(string.format("Đang sang server (%d/%d người)...", s.playing, s.maxPlayers), mint, 10)
             saveVisited(visited, s.id)
-            local okT, errT = pcall(Teleport.TeleportToPlaceInstance, Teleport, game.PlaceId, s.id, player)
+            local okT, errT
+            if sb then
+                okT, errT = pcall(sb.InvokeServer, sb, "teleport", s.id)
+            else
+                okT, errT = pcall(Teleport.TeleportToPlaceInstance, Teleport, game.PlaceId, s.id, player)
+            end
             if not okT then
                 failReason = tostring(errT)
             else
@@ -628,7 +687,11 @@ local function startHop(sortOrder)
             if not failReason then
                 return finish("Đang chuyển server...", mint)
             end
-            task.wait(0.35)
+            pcall(Gui.ClearError, Gui)
+            if failResult == Enum.TeleportResult.Unauthorized or failReason:lower():find("unauth") then
+                return finish("Game chặn hop (773) - bấm CP gửi log RS", amber)
+            end
+            task.wait(0.45)
         end
         finish("Không vào được server (" .. tostring(failReason or "Full") .. ")", amber)
     end)
@@ -670,7 +733,7 @@ bind(copyBtn.Activated, function()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.7 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.10 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -717,6 +780,39 @@ bind(copyBtn.Activated, function()
     out[#out + 1] = "RS " .. table.concat(listNames(rs, 30), ",")
     out[#out + 1] = "REM " .. table.concat(listNames(rs:FindFirstChild("Remotes"), 25), ",")
     out[#out + 1] = "WO " .. table.concat(listNames(workspace:FindFirstChild("_WorldOrigin"), 25), ",")
+    local sbInst = findSB()
+    out[#out + 1] = "SB " .. (sbInst and sbInst:GetFullName() or "NONE")
+    if sbInst then
+        pcall(function()
+            local okS, resS = pcall(sbInst.InvokeServer, sbInst, 1)
+            if not okS or type(resS) ~= "table" or next(resS) == nil then
+                okS, resS = pcall(sbInst.InvokeServer, sbInst, "get", 1)
+            end
+            if okS and type(resS) == "table" then
+                local k, v = next(resS)
+                if type(v) == "table" then
+                    local flds = {}
+                    for fk, fv in pairs(v) do flds[#flds + 1] = tostring(fk) .. "=" .. tostring(fv) end
+                    out[#out + 1] = "SB_SAMPLE " .. tostring(k) .. ": " .. table.concat(flds, ", "):sub(1, 140)
+                else
+                    out[#out + 1] = "SB_SAMPLE " .. tostring(k) .. "=" .. tostring(v)
+                end
+            end
+        end)
+    end
+    local netRem = {}
+    pcall(function()
+        for _, d in ipairs(rs:GetDescendants()) do
+            if #netRem >= 25 then break end
+            if d:IsA("RemoteFunction") or d:IsA("RemoteEvent") then
+                local dl = d.Name:lower()
+                if dl:find("server") or dl:find("browser") or dl:find("hop") or dl:find("teleport") or dl:find("time") or dl:find("age") or dl:find("uptime") then
+                    netRem[#netRem + 1] = d:GetFullName():gsub("^ReplicatedStorage%.", "")
+                end
+            end
+        end
+    end)
+    if #netRem > 0 then out[#out + 1] = "NET_REM " .. table.concat(netRem, ",") end
     local tsHits, kwHits, gcHits = {}, {}, {}
     local function checkKV(tag, k, v)
         if isTs(v) then
