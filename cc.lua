@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.65", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.66", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -683,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.65"
+    title.Text = "RADAR v4.66"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -831,6 +831,9 @@ local function shutdown(clearCache)
     pcall(function() Run:UnbindFromRenderStep("__RdrAim") end)
     pcall(function() Run:UnbindFromRenderStep("__RdrCam") end)
     pcall(function() Run:UnbindFromRenderStep("__RdrSpd") end)
+    local h, r = actor()
+    if h then pcall(function() h.PlatformStand = false end) end
+    if r then pcall(function() r.Anchored = false end) end
     if hopConn then hopConn:Disconnect() hopConn = nil end
     if env.FruitRadarStop == stopFn then env.FruitRadarStop = nil end
     if clearCache then
@@ -1080,9 +1083,10 @@ local function doCopy()
         local dp = st.Network.ServerStatsItem["Data Ping"]
         if dp then ping = tonumber(dp:GetValue()) or 0 end
     end)
+    local h, r = actor()
     local out = {
-        string.format("v4.65 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
-        string.format("PvP aim=%s cam=%s range=%d target=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none"),
+        string.format("v4.66 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
         local ch = player.Character
@@ -1510,31 +1514,52 @@ pvp.hookOk = type(hookmetamethod) == "function" and type(getnamecallmethod) == "
 pvp.installHook = function()
     if not pvp.hookOk then return end
     local isCaller = type(checkcaller) == "function" and checkcaller or function() return false end
-    local getCall = type(getcallingscript) == "function" and getcallingscript or nil
-    local rsSvc = game:GetService("ReplicatedStorage")
     local inIdx = false
-    local function isAimScript(ch)
-        local cs = getCall and getCall()
-        if not cs or cs:FindFirstAncestor("PlayerModule") then return false end
-        if ch and cs:IsDescendantOf(ch) then return true end
-        if rsSvc and cs:IsDescendantOf(rsSvc) then
-            local cn = cs.Name
-            return cn:find("Aim", 1, true) or cn:find("Skill", 1, true) or cn:find("Fruit", 1, true)
-                or cn:find("Sword", 1, true) or cn:find("Gun", 1, true) or cn:find("Combat", 1, true)
-                or cn:find("Mouse", 1, true) or cn:find("Attack", 1, true) or cn:find("Cast", 1, true)
-        end
-        return false
-    end
-    local function patchVec(av, ap, dir, myPos, camPos, vecN)
+    local function patchVec(av, ap, dir, myPos, camPos, allowDir, vecN)
         local am = av.Magnitude
-        if am > 0.5 and math.abs(am - 1) < 0.05 then return dir, true end
-        if am > 1.5 then
+        if allowDir and am > 0.5 and math.abs(am - 1) < 0.05 then return dir, true end
+        if am > 2 then
             if vecN >= 2 and ((myPos and (av - myPos).Magnitude < 2.5) or (camPos and (av - camPos).Magnitude < 2.5)) then
                 return av, false
             end
             return ap, true
         end
         return av, false
+    end
+    local function patchRemoteArgs(args, argc, ap, dir, myPos, camPos, allowDir, vecN)
+        local changed = false
+        for i = 1, argc do
+            local av = args[i]
+            local tv = typeof(av)
+            if tv == "Vector3" then
+                local nv, chg = patchVec(av, ap, dir, myPos, camPos, allowDir, vecN)
+                if chg then args[i] = nv; changed = true end
+            elseif tv == "CFrame" then
+                if vecN <= 1 or not ((myPos and (av.Position - myPos).Magnitude < 2.5) or (camPos and (av.Position - camPos).Magnitude < 2.5)) then
+                    args[i] = CFrame.new(ap, ap + dir)
+                    changed = true
+                end
+            elseif tv == "table" then
+                local nt, tc = nil, false
+                for tk, tv2 in pairs(av) do
+                    local t2 = typeof(tv2)
+                    if t2 == "Vector3" then
+                        local nv, chg = patchVec(tv2, ap, dir, myPos, camPos, allowDir, 2)
+                        if chg then
+                            if not nt then nt = {}; for k0, v0 in pairs(av) do nt[k0] = v0 end end
+                            nt[tk] = nv; tc = true
+                        end
+                    elseif t2 == "CFrame" then
+                        if not ((myPos and (tv2.Position - myPos).Magnitude < 2.5) or (camPos and (tv2.Position - camPos).Magnitude < 2.5)) then
+                            if not nt then nt = {}; for k0, v0 in pairs(av) do nt[k0] = v0 end end
+                            nt[tk] = CFrame.new(ap, ap + dir); tc = true
+                        end
+                    end
+                end
+                if tc and nt then args[i] = nt; changed = true end
+            end
+        end
+        return changed
     end
     local function fmtArg(v)
         local t = typeof(v)
@@ -1577,8 +1602,8 @@ pvp.installHook = function()
                     inIdx = false
                     if okCn and (cn == "PlayerMouse" or cn == "Mouse" or self == st.mouse) then
                         local ap = pvp.aimPos(p)
-                        local cam = workspace.CurrentCamera or st.cam
-                        local myPos = (st.root and st.root.Parent) and st.root.Position or st.myPos
+                        local cam = st.cam or workspace.CurrentCamera
+                        local myPos = st.myPos
                         if k == "Target" then return p end
                         if k == "UnitRay" then
                             local o = cam and cam.CFrame.Position or myPos or ap
@@ -1605,58 +1630,21 @@ pvp.installHook = function()
         if not p or not p.Parent or isCaller() then return oldNc(self, ...) end
         local m = getnamecallmethod()
         if m == "ViewportPointToRay" or m == "ScreenPointToRay" then
-            local cam = workspace.CurrentCamera or st.cam
-            if cam and self == cam then
-                local o = cam.CFrame.Position
+            if st.cam and self == st.cam then
+                local o = st.cam.CFrame.Position
                 local ap = pvp.aimPos(p)
                 local d = ap - o
-                st.castUntil = time() + 0.25
                 return Ray.new(o, d.Magnitude > 0.05 and d.Unit or Vector3.new(0, 0, -1))
-            end
-            return oldNc(self, ...)
-        elseif m == "Raycast" and self == workspace then
-            local origin, dirVec = ...
-            local ch = player.Character or st.char
-            if typeof(origin) == "Vector3" and typeof(dirVec) == "Vector3" and dirVec.Magnitude >= 15
-                and not (dirVec.Unit.Y < -0.98 and dirVec.Magnitude < 60) and isAimScript(ch) then
-                local ap = pvp.aimPos(p)
-                local d = ap - origin
-                if d.Magnitude > 0.05 then
-                    local len = math.max(dirVec.Magnitude, d.Magnitude + 4)
-                    st.castUntil = time() + 0.25
-                    local argc = select("#", ...)
-                    if argc >= 3 then
-                        local a3 = select(3, ...)
-                        return oldNc(self, origin, d.Unit * len, a3)
-                    end
-                    return oldNc(self, origin, d.Unit * len)
-                end
-            end
-            return oldNc(self, ...)
-        elseif (m == "FindPartOnRay" or m == "FindPartOnRayWithIgnoreList" or m == "FindPartOnRayWithWhitelist") and self == workspace then
-            local ray = ...
-            local ch = player.Character or st.char
-            if typeof(ray) == "Ray" and ray.Direction.Magnitude >= 15
-                and not (ray.Direction.Unit.Y < -0.98 and ray.Direction.Magnitude < 60) and isAimScript(ch) then
-                local o = ray.Origin
-                local d = pvp.aimPos(p) - o
-                if d.Magnitude > 0.05 then
-                    local len = math.max(ray.Direction.Magnitude, d.Magnitude + 4)
-                    local args = {...}
-                    args[1] = Ray.new(o, d.Unit * len)
-                    st.castUntil = time() + 0.25
-                    return oldNc(self, table.unpack(args, 1, select("#", ...)))
-                end
             end
             return oldNc(self, ...)
         end
         if m ~= "FireServer" and m ~= "InvokeServer" then return oldNc(self, ...) end
         if typeof(self) == "Instance" then
             local cn = self.ClassName
-            if cn == "RemoteEvent" or cn == "RemoteFunction" or cn == "UnreliableRemoteEvent" then
+            if cn == "RemoteEvent" or cn == "RemoteFunction" then
                 local n = self.Name
                 if n ~= "CommF_" and n ~= "__ServerBrowser" and n ~= "RE/RegisterHit" and n ~= "RE/RegisterAttack" and not spySkip[n] then
-                    local ch = player.Character or st.char
+                    local ch = st.char
                     local p1 = self.Parent
                     local p2 = p1 and p1.Parent
                     local p3 = p2 and p2.Parent
@@ -1665,64 +1653,27 @@ pvp.installHook = function()
                     local argc = select("#", ...)
                     local args = {...}
                     local a1 = type(args[1]) == "string" and args[1]:lower() or ""
-                    local skillKeys = {
-                        z=1, x=1, c=1, v=1, f=1, m1=1, tap=1, skill=1, click=1,
-                        shoot=1, slash=1, hold=1, release=1, fire=1, cast=1, aim=1,
-                        attack=1, use=1, mouse=1, update=1,
-                    }
-                    local isCommSkill = (n == "CommE") and (skillKeys[a1] == 1 or typeof(args[1]) == "Vector3" or typeof(args[1]) == "CFrame")
-                    local isNet = p1 and (p1.Name == "Net" or p1.Name == "Remotes") and (n:find("Skill", 1, true)
-                        or n:find("Shoot", 1, true) or n:find("Fire", 1, true) or n:find("Aim", 1, true)
-                        or n:find("Cast", 1, true) or n:find("Attack", 1, true) or n:find("Weapon", 1, true)
-                        or n:find("Sword", 1, true) or n:find("Fruit", 1, true) or n:find("Gun", 1, true)
-                        or n:find("Melee", 1, true) or n:find("Ability", 1, true))
+                    local skillKeys = {z=1, x=1, c=1, v=1, f=1, tap=1, skill=1, click=1, shoot=1, slash=1}
+                    local isCommSkill = (n == "CommE") and skillKeys[a1] == 1
+                    local isNet = p1 and p1.Name == "Net" and (n:find("Skill", 1, true)
+                        or n:find("Shoot", 1, true) or n:find("Fire", 1, true)
+                        or n:find("Aim", 1, true) or n:find("Cast", 1, true))
                     if isTool or isCommSkill or isNet then
-                        local changed = false
-                        local myPos = (st.root and st.root.Parent) and st.root.Position or st.myPos
-                        local cam = workspace.CurrentCamera or st.cam
-                        local camPos = cam and cam.CFrame.Position or nil
-                        local ap = pvp.aimPos(p)
-                        local dir = myPos and (ap - myPos)
-                        dir = (dir and dir.Magnitude > 0.05) and dir.Unit or Vector3.new(0, 0, -1)
-                        local vecN = 0
-                        for i = 1, argc do
-                            local t = typeof(args[i])
-                            if t == "Vector3" or t == "CFrame" then vecN = vecN + 1 end
-                        end
-                        for i = 1, argc do
-                            local av = args[i]
-                            local tv = typeof(av)
-                            if tv == "Vector3" then
-                                local nv, chg = patchVec(av, ap, dir, myPos, camPos, vecN)
-                                if chg then args[i] = nv; changed = true end
-                            elseif tv == "CFrame" then
-                                if vecN <= 1 or not ((myPos and (av.Position - myPos).Magnitude < 2.5) or (camPos and (av.Position - camPos).Magnitude < 2.5)) then
-                                    args[i] = CFrame.new(ap, ap + dir)
-                                    changed = true
-                                end
-                            elseif tv == "table" then
-                                local nt, tc = nil, false
-                                for tk, tv2 in pairs(av) do
-                                    local t2 = typeof(tv2)
-                                    if t2 == "Vector3" then
-                                        local nv, chg = patchVec(tv2, ap, dir, myPos, camPos, 2)
-                                        if chg then
-                                            if not nt then nt = {}; for k0, v0 in pairs(av) do nt[k0] = v0 end end
-                                            nt[tk] = nv; tc = true
-                                        end
-                                    elseif t2 == "CFrame" then
-                                        if not ((myPos and (tv2.Position - myPos).Magnitude < 2.5) or (camPos and (tv2.Position - camPos).Magnitude < 2.5)) then
-                                            if not nt then nt = {}; for k0, v0 in pairs(av) do nt[k0] = v0 end end
-                                            nt[tk] = CFrame.new(ap, ap + dir); tc = true
-                                        end
-                                    end
-                                end
-                                if tc and nt then args[i] = nt; changed = true end
+                        local okP, changed = pcall(function()
+                            local myPos = (st.root and st.root.Parent) and st.root.Position or st.myPos
+                            local camPos = st.cam and st.cam.CFrame.Position or nil
+                            local ap = pvp.aimPos(p)
+                            local dir = myPos and (ap - myPos)
+                            dir = (dir and dir.Magnitude > 0.05) and dir.Unit or Vector3.new(0, 0, -1)
+                            local vecN = 0
+                            for i = 1, argc do
+                                local t = typeof(args[i])
+                                if t == "Vector3" or t == "CFrame" then vecN = vecN + 1 end
                             end
-                        end
-                        pcall(pushSpy, n, p1 and p1.Name or "?", args, argc, changed)
-                        if changed then
-                            if st.mpVal and st.mpVal.Parent then st.mpVal.Value = ap end
+                            return patchRemoteArgs(args, argc, ap, dir, myPos, camPos, isTool, vecN)
+                        end)
+                        pcall(pushSpy, n, p1 and p1.Name or "?", args, argc, okP and changed)
+                        if okP and changed then
                             st.castUntil = time() + 0.25
                             return oldNc(self, table.unpack(args, 1, argc))
                         end
@@ -1778,6 +1729,28 @@ bind(pvp.camBtn.Activated, function()
     saveCfg()
     setNotice("Khóa tâm: " .. camNames[Settings.pvpCam], Settings.pvpCam > 0 and mint or muted, 3)
 end)
+local function syncTool(ch)
+    local tl = ch and ch:FindFirstChildOfClass("Tool")
+    local mpv = tl and tl:FindFirstChild("MousePos")
+    local hv = tl and tl:FindFirstChild("Holding")
+    pvp.state.mpVal = (mpv and mpv:IsA("Vector3Value")) and mpv or nil
+    pvp.state.holdVal = (hv and hv:IsA("BoolValue")) and hv or nil
+    if pvp.state.mpVal and pvp.state.part and pvp.state.part.Parent then
+        pcall(function() pvp.state.mpVal.Value = pvp.aimPos(pvp.state.part) end)
+    end
+end
+local pvpToolConn
+local function watchCharTools(ch)
+    if pvpToolConn then pvpToolConn:Disconnect() pvpToolConn = nil end
+    if ch then
+        syncTool(ch)
+        pvpToolConn = ch.ChildAdded:Connect(function(obj)
+            if alive and obj:IsA("Tool") then syncTool(ch) end
+        end)
+    end
+end
+if player.Character then watchCharTools(player.Character) end
+bind(player.CharacterAdded, watchCharTools)
 pvp.nextUi = 0
 pcall(function() Run:UnbindFromRenderStep("__RdrAim") end)
 Run:BindToRenderStep("__RdrAim", Enum.RenderPriority.Input.Value + 1, function()
@@ -1833,13 +1806,8 @@ Run:BindToRenderStep("__RdrAim", Enum.RenderPriority.Input.Value + 1, function()
         end
     end
     pvp.state.part = bestP
-    local tl = pvp.state.char and pvp.state.char:FindFirstChildOfClass("Tool")
-    local mpv = tl and tl:FindFirstChild("MousePos")
-    local hv = tl and tl:FindFirstChild("Holding")
-    pvp.state.mpVal = (mpv and mpv:IsA("Vector3Value")) and mpv or nil
-    pvp.state.holdVal = (hv and hv:IsA("BoolValue")) and hv or nil
+    syncTool(pvp.state.char)
     if bestP and bestPlr then
-        if pvp.state.mpVal then pvp.state.mpVal.Value = pvp.aimPos(bestP) end
         if pvp.tag.Adornee ~= bestP then pvp.tag.Adornee = bestP end
         if not pvp.tag.Enabled then pvp.tag.Enabled = true end
         if now >= pvp.nextUi then
@@ -1872,6 +1840,7 @@ Run:BindToRenderStep("__RdrCam", Enum.RenderPriority.Camera.Value + 1, function(
     if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, pvp.aimPos(p)) end
 end)
 bind(gui.Destroying, function()
+    if pvpToolConn then pvpToolConn:Disconnect() pvpToolConn = nil end
     pcall(function() Run:UnbindFromRenderStep("__RdrAim") end)
     pcall(function() Run:UnbindFromRenderStep("__RdrCam") end)
     pvp.state.alive = false
