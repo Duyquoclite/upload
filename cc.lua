@@ -8,6 +8,7 @@ local Settings = {
     hopMode = "Desc",
     hopDelay = 15,
     fastAttack = false,
+    killAura = false,
     bringMob = false,
     longRange = true,
     attackTarget = "Enemies",
@@ -85,7 +86,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.29", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.30", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -174,14 +175,15 @@ local fastBtn, paintFast = toggle(pageFarm, "FastAtk", "Fast Attack", 0, 0, 194)
 local bringMobBtn, paintBringMob = toggle(pageFarm, "BringMob", "Gom quái gần", 0, 52, 194)
 local rangeBtn, paintRange = toggle(pageFarm, "Range", "Đánh xa", 0, 104, 194)
 local targetBtn, paintTarget = toggle(pageFarm, "Target", "Mục tiêu", 202, 0, 194, 76)
+local killAuraBtn, paintKillAura = toggle(pageFarm, "KillAura", "Kill Aura", 202, 52, 194)
 
-local farmCard = text(pageFarm, "FarmCard", "Vũ khí: ...\nTrong tầm: 0\nTầm: 65 studs", 202, 52, 194, 96, 12, mint)
+local farmCard = text(pageFarm, "FarmCard", "Vũ khí: ... • Tầm: 65 st\nTrong tầm: 0", 202, 104, 194, 44, 11, mint)
 farmCard.BackgroundTransparency = 0
 farmCard.BackgroundColor3 = card
 farmCard.TextWrapped = true
 farmCard.TextTruncate = Enum.TextTruncate.None
 round(farmCard, 9)
-make("UIPadding", farmCard, {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10)})
+make("UIPadding", farmCard, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8)})
 
 local speedBtn, paintSpeed = toggle(pageMove, "Speed", "Tốc chạy", 0, 0, 194, 78)
 local infJumpBtn, paintInfJump = toggle(pageMove, "InfJump", "Nhảy vô hạn", 0, 52, 194)
@@ -657,7 +659,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.29"
+    title.Text = "RADAR v4.30"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -703,6 +705,7 @@ if type(readfile) == "function" then
         local v14 = raw:match("espp=([01])")
         local v15 = raw:match("espflt=(%a+)")
         local v16 = raw:match("espsafe=([01])")
+        local v17 = raw:match("kaura=([01])")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
@@ -719,15 +722,16 @@ if type(readfile) == "function" then
         if v14 then Settings.espPlayers = (v14 == "1") end
         if v15 == "All" or v15 == "Enemy" or v15 == "Pvp" then Settings.espFilter = v15 end
         if v16 then Settings.espHideSafe = (v16 == "1") end
+        if v17 then Settings.killAura = (v17 == "1") end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nfly=%d\nespp=%d\nespflt=%s\nespsafe=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nfly=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
             Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.longRange and 1 or 0, Settings.attackTarget,
             Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.flyMode,
-            Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0))
+            Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0, Settings.killAura and 1 or 0))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -1037,7 +1041,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.29 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.30 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1215,6 +1219,7 @@ local function drawFarmOpts()
     paintRange(Settings.longRange)
     local all = Settings.attackTarget == "All"
     paintTarget(true, all and "Quái+Ng" or "Quái", all and amber or mint)
+    paintKillAura(Settings.killAura)
 end
 local spdNames = {[0] = "TẮT", [1] = "Thỏ V4", [2] = "Siêu nhanh"}
 local jmpNames = {[0] = "TẮT", [1] = "Cao", [2] = "Siêu cao"}
@@ -1322,6 +1327,12 @@ bind(fastBtn.Activated, function()
     paintFast(Settings.fastAttack)
     saveCfg()
     setNotice(Settings.fastAttack and "Đã bật Fast Attack" or "Đã tắt Fast Attack", Settings.fastAttack and mint or muted, 3)
+end)
+bind(killAuraBtn.Activated, function()
+    Settings.killAura = not Settings.killAura
+    paintKillAura(Settings.killAura)
+    saveCfg()
+    setNotice(Settings.killAura and "Đã bật Kill Aura" or "Đã tắt Kill Aura", Settings.killAura and mint or muted, 3)
 end)
 bind(bringMobBtn.Activated, function()
     Settings.bringMob = not Settings.bringMob
@@ -1548,23 +1559,43 @@ local function bringNearbyMobs(root)
         end
     end
 end
+local function equipWeapon(hum, char)
+    local cur = char:FindFirstChildOfClass("Tool")
+    if cur and not isFruitTool(cur) then return cur end
+    local bp = player:FindFirstChild("Backpack")
+    if not bp then return cur end
+    local fallback
+    for _, t in ipairs(bp:GetChildren()) do
+        if t:IsA("Tool") and not isFruitTool(t) then
+            local tip = tostring(t.ToolTip or ""):lower()
+            if tip:find("melee") or tip:find("sword") or tip:find("fighting") then
+                pcall(hum.EquipTool, hum, t)
+                return t
+            end
+            fallback = fallback or t
+        end
+    end
+    if fallback then pcall(hum.EquipTool, hum, fallback) end
+    return char:FindFirstChildOfClass("Tool") or cur
+end
 local inRangeCount = 0
 task.spawn(function()
     while alive and gui.Parent == playerGui do
-        if Settings.fastAttack or Settings.bringMob then
+        if Settings.fastAttack or Settings.killAura or Settings.bringMob then
             local hum, root = actor()
             if hum and root then
-                if Settings.bringMob then bringNearbyMobs(root) end
+                if Settings.bringMob or Settings.killAura then bringNearbyMobs(root) end
                 local hits = collectTargets(root)
                 inRangeCount = #hits
-                if Settings.fastAttack and #hits > 0 then
+                if (Settings.fastAttack or Settings.killAura) and #hits > 0 then
                     local char = player.Character
-                    local tool = char and char:FindFirstChildOfClass("Tool")
+                    local tool = char and (Settings.killAura and equipWeapon(hum, char) or char:FindFirstChildOfClass("Tool"))
                     if tool then
                         local ra, rh = getNetAttack()
                         if ra and rh then
                             local list = {}
-                            for i = 1, math.min(6, #hits) do
+                            local cap = Settings.killAura and 8 or 6
+                            for i = 1, math.min(cap, #hits) do
                                 list[i] = {hits[i].m, hits[i].p}
                             end
                             pcall(ra.FireServer, ra, 0)
@@ -1577,7 +1608,7 @@ task.spawn(function()
             else
                 inRangeCount = 0
             end
-            task.wait(0.08)
+            task.wait(Settings.killAura and 0.06 or 0.08)
         else
             inRangeCount = 0
             task.wait(0.3)
@@ -1591,8 +1622,8 @@ while alive and gui.Parent == playerGui do
         updateUptime()
         local char = player.Character
         local tool = char and char:FindFirstChildOfClass("Tool")
-        farmCard.Text = string.format("Vũ khí: %s\nTrong tầm: %d\nĐánh xa: %s (%d st)",
-            tool and tool.Name or "Chưa cầm", inRangeCount, Settings.longRange and "BẬT" or "TẮT", Settings.longRange and 65 or 20)
+        farmCard.Text = string.format("Vũ khí: %s • Tầm: %d st\nTrong tầm: %d",
+            tool and tool.Name or "Chưa cầm", Settings.longRange and 65 or 20, inRangeCount)
         infoCard.Text = string.format("PlaceId: %s  •  Players: %d\nJobId: %s\nPhe: %s  •  Trái: %d",
             tostring(game.PlaceId), #Players:GetPlayers(), tostring(game.JobId),
             player.Team and player.Team.Name or "Chưa chọn", countFruits())
