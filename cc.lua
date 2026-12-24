@@ -21,7 +21,6 @@ local Settings = {
     espFilter = "All",
     espHideSafe = false,
     pvpAim = false,
-    pvpFilter = "Pvp",
     pvpRange = 600,
     retryAfter = 12,
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
@@ -89,7 +88,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.44", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.45", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -192,8 +191,14 @@ make("UIPadding", farmCard, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.
 
 local pvp = {}
 pvp.aimBtn, pvp.paintAim = toggle(pagePvp, "PvpAim", "Ghim kẻ địch", 0, 0, 194)
-pvp.fltBtn, pvp.paintFlt = toggle(pagePvp, "PvpFlt", "Lọc mục tiêu", 0, 52, 194, 72)
-pvp.rngBtn, pvp.paintRng = toggle(pagePvp, "PvpRng", "Tầm ghim", 0, 104, 194, 72)
+pvp.rngBtn, pvp.paintRng = toggle(pagePvp, "PvpRng", "Tầm ghim", 0, 52, 194, 72)
+pvp.note = text(pagePvp, "PvpNote", "Tự bỏ: SafeZone • Đồng minh • NoPvP", 0, 104, 194, 44, 11, muted)
+pvp.note.BackgroundTransparency = 0
+pvp.note.BackgroundColor3 = card
+pvp.note.TextWrapped = true
+pvp.note.TextTruncate = Enum.TextTruncate.None
+round(pvp.note, 9)
+make("UIPadding", pvp.note, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8)})
 pvp.card = text(pagePvp, "PvpCard", "Ghim: TẮT\nChiêu dùng bừa sẽ tự khóa mục tiêu gần nhất.", 202, 0, 194, 148, 11, light)
 pvp.card.BackgroundTransparency = 0
 pvp.card.BackgroundColor3 = card
@@ -678,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.44"
+    title.Text = "RADAR v4.45"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -726,7 +731,6 @@ if type(readfile) == "function" then
         local v16 = raw:match("espsafe=([01])")
         local v17 = raw:match("kaura=([01])")
         local v18 = raw:match("pvpaim=([01])")
-        local v19 = raw:match("pvpflt=(%a+)")
         local v20 = raw:match("pvprng=(%d+)")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
@@ -746,18 +750,17 @@ if type(readfile) == "function" then
         if v16 then Settings.espHideSafe = (v16 == "1") end
         if v17 then Settings.killAura = (v17 == "1") end
         if v18 then Settings.pvpAim = (v18 == "1") end
-        if v19 == "All" or v19 == "Enemy" or v19 == "Pvp" then Settings.pvpFilter = v19 end
         if v20 then local n = tonumber(v20); if n == 300 or n == 600 or n == 1000 then Settings.pvpRange = n end end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvpflt=%s\npvprng=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvprng=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
             Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.longRange and 1 or 0, Settings.attackTarget,
             Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.walkWater and 1 or 0,
             Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0, Settings.killAura and 1 or 0,
-            Settings.pvpAim and 1 or 0, Settings.pvpFilter, Settings.pvpRange))
+            Settings.pvpAim and 1 or 0, Settings.pvpRange))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -1070,7 +1073,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.44 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.45 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1270,7 +1273,6 @@ local function drawEspOpts()
 end
 pvp.draw = function()
     pvp.paintAim(Settings.pvpAim)
-    pvp.paintFlt(true, fltNames[Settings.pvpFilter], Settings.pvpFilter == "Pvp" and coral or (Settings.pvpFilter == "Enemy" and amber or mint))
     pvp.paintRng(true, tostring(Settings.pvpRange) .. " st", mint)
 end
 drawHopMode()
@@ -1686,12 +1688,6 @@ bind(pvp.aimBtn.Activated, function()
     saveCfg()
     setNotice(Settings.pvpAim and "Đã bật Ghim kẻ địch" or "Đã tắt Ghim kẻ địch", Settings.pvpAim and mint or muted, 3)
 end)
-bind(pvp.fltBtn.Activated, function()
-    Settings.pvpFilter = Settings.pvpFilter == "Enemy" and "Pvp" or (Settings.pvpFilter == "Pvp" and "All" or "Enemy")
-    pvp.draw()
-    saveCfg()
-    setNotice("Lọc PvP: " .. fltNames[Settings.pvpFilter], mint, 3)
-end)
 bind(pvp.rngBtn.Activated, function()
     Settings.pvpRange = Settings.pvpRange == 300 and 600 or (Settings.pvpRange == 600 and 1000 or 300)
     pvp.draw()
@@ -1738,10 +1734,7 @@ task.spawn(function()
                             local isAlly = sameMarine or sameCrew or inAllyUi
                             local safe = (plr:GetAttribute("InSafeZone") == true) or (ch:GetAttribute("InSafeZone") == true)
                             local noPvp = (plr:GetAttribute("PvpDisabled") == true) or (ch:GetAttribute("PvpDisabled") == true)
-                            local ok = not safe
-                            if ok and Settings.pvpFilter == "Enemy" and isAlly then ok = false end
-                            if ok and Settings.pvpFilter == "Pvp" and (isAlly or noPvp) then ok = false end
-                            if ok then
+                            if not isAlly and not safe and not noPvp then
                                 local d = (rt.Position - root.Position).Magnitude
                                 if d < bestD then bestD, bestP, bestPlr = d, rt, plr end
                             end
