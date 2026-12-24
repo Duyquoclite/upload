@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.78", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.79", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -110,9 +110,9 @@ local function tabBtn(name, label, x, w)
     return b
 end
 local tabFruit = tabBtn("TabFruit", "Trái", 12, 42)
-local tabEsp = tabBtn("TabEsp", "ESP", 114, 40)
-local tabFarm = tabBtn("TabFarm", "Farm", 157, 46)
-local tabPvp = tabBtn("TabPvp", "PvP", 206, 38)
+local tabEsp = tabBtn("TabEsp", "ESP", 110, 42)
+local tabFarm = tabBtn("TabFarm", "Farm", 155, 46)
+local tabPvp = tabBtn("TabPvp", "PvP", 204, 40)
 local tabMove = tabBtn("TabMove", "Chỉ số", 247, 54)
 local tabServer = tabBtn("TabServer", "Server", 304, 54)
 local tabInfo = tabBtn("TabInfo", "Info", 361, 47)
@@ -246,13 +246,13 @@ cpBtn2.Font, cpBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
 rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 
 ;(function()
-    local tb = tabBtn("TabStats", "Đã thu", 57, 54)
+    local tb = tabBtn("TabStats", "Stats", 57, 50)
     local pg = makePage("PageStats")
-    local hdr = text(pg, "StatHdr", "Đã cất: 0  •  Ko cất đc: 0", 0, 0, 318, 28, 12, light)
+    local hdr = text(pg, "StatHdr", "Stored: 0  |  Failed: 0", 0, 0, 318, 28, 12, light)
     hdr.BackgroundTransparency, hdr.BackgroundColor3 = 0, card
     round(hdr, 8)
     make("UIPadding", hdr, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8)})
-    local clr = text(pg, "StatClr", "Xóa", 324, 0, 72, 28, 12, amber, true)
+    local clr = text(pg, "StatClr", "Clear", 324, 0, 72, 28, 12, amber, true)
     clr.Font, clr.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 
     local function makeList(name, x, titleTxt, col)
@@ -276,11 +276,18 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
         })
         return cap, sf, lbl
     end
-    local capOk, sfOk, lblOk = makeList("StatOk", 0, "Đã lưu trữ (0)", mint)
-    local capFail, sfFail, lblFail = makeList("StatFail", 202, "Ko lưu được (0)", amber)
+    local capOk, sfOk, lblOk = makeList("StatOk", 0, "Stored (0)", mint)
+    local capFail, sfFail, lblFail = makeList("StatFail", 202, "Failed (0)", amber)
 
     local SF = "radar_fruit_stats.txt"
     Settings._stats = {ok = {}, fail = {}}
+    local function normName(s)
+        local nm = tostring(s or "Fruit"):gsub("[|=\r\n]", " "):gsub("^%s+", ""):gsub("%s+$", "")
+        nm = nm:gsub("^[Tt]r%C3%A1i%s+", ""):gsub("^[Tt]rai%s+", ""):gsub("%s+[Ff]ruit$", "")
+        local a, b = nm:match("^(.+)%-(.+)$")
+        if a and a:lower() == b:lower() then nm = a end
+        return nm ~= "" and nm or "Fruit"
+    end
     local function saveStats()
         if type(writefile) ~= "function" then return end
         local out = {}
@@ -300,14 +307,14 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
         return tot, #lines > 0 and table.concat(lines, "\n") or emptyTxt, h
     end
     local function drawStats()
-        local okN, okTxt, okH = fmtMap(Settings._stats.ok, "Chưa có trái nào")
-        local fN, fTxt, fH = fmtMap(Settings._stats.fail, "Không có")
-        hdr.Text = string.format("Đã cất: %d  •  Ko cất đc: %d", okN, fN)
-        capOk.Text = "Đã lưu trữ (" .. okN .. ")"
-        capFail.Text = "Ko lưu được (" .. fN .. ")"
+        local okN, okTxt, okH = fmtMap(Settings._stats.ok, "None")
+        local fN, fTxt, fH = fmtMap(Settings._stats.fail, "None")
+        hdr.Text = string.format("Stored: %d  |  Failed: %d", okN, fN)
+        capOk.Text = "Stored (" .. okN .. ")"
+        capFail.Text = "Failed (" .. fN .. ")"
         lblOk.Text, lblOk.Size, sfOk.CanvasSize = okTxt, UDim2.new(1, -6, 0, okH), UDim2.fromOffset(0, okH)
         lblFail.Text, lblFail.Size, sfFail.CanvasSize = fTxt, UDim2.new(1, -6, 0, fH), UDim2.fromOffset(0, fH)
-        fruitNote.Text = string.format("Thu/Cất: Tự động  •  Hop: %ds\nĐã cất: %d  •  Ko cất: %d", Settings.hopDelay, okN, fN)
+        fruitNote.Text = string.format("Thu/Cất: Tự động  •  Hop: %ds\nStored: %d  |  Failed: %d", Settings.hopDelay, okN, fN)
     end
     if type(readfile) == "function" then
         local okR, raw = pcall(readfile, SF)
@@ -317,13 +324,14 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
                 local n = tonumber(cnt)
                 if tp and nm and n and n > 0 then
                     local bucket = tp == "S" and Settings._stats.ok or Settings._stats.fail
-                    bucket[nm] = (bucket[nm] or 0) + n
+                    local key = normName(nm)
+                    bucket[key] = (bucket[key] or 0) + n
                 end
             end
         end
     end
     Settings._addFruitStat = function(isOk, name)
-        local nm = tostring(name or "Fruit"):gsub("[|=\r\n]", " ")
+        local nm = normName(name)
         local b = isOk and Settings._stats.ok or Settings._stats.fail
         b[nm] = (b[nm] or 0) + 1
         saveStats()
@@ -333,7 +341,7 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
         Settings._stats = {ok = {}, fail = {}}
         saveStats()
         drawStats()
-        setNotice("Đã xóa thống kê trái", muted, 3)
+        setNotice("Cleared fruit stats", muted, 3)
     end)
     Settings._tabStats, Settings._pageStats = tb, pg
     drawStats()
@@ -851,7 +859,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.78"
+    title.Text = "RADAR v4.79"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1251,7 +1259,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.78 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.79 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
