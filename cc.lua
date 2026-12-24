@@ -2,7 +2,6 @@
 -- Start in StarterPlayerScripts. Toggle ESP and flight separately.
 local Settings = {
     esp = true,
-    autoStore = true,
     autoLoad = true,
     autoMarine = true,
     autoHop = false,
@@ -55,7 +54,7 @@ local function round(obj, px)
     make("UICorner", obj, {CornerRadius = UDim.new(0, px)})
 end
 local panel = make("Frame", gui, {
-    Name = "Panel", Size = offset(280, 522), BackgroundColor3 = ink,
+    Name = "Panel", Size = offset(420, 280), BackgroundColor3 = ink,
     BorderSizePixel = 0, Active = true, ClipsDescendants = true,
 })
 round(panel, 14)
@@ -73,24 +72,44 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.14", 14, 5, 101, 36, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.15", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
-local copyBtn = text(panel, "CopyLog", "CP", 120, 6, 32, 32, 13, amber, true)
-local reload = text(panel, "Reload", "↻", 158, 6, 32, 32, 18, mint, true)
-local fold = text(panel, "Fold", "−", 196, 6, 32, 32, 21, light, true)
-local close = text(panel, "Close", "×", 234, 6, 32, 32, 21, light, true)
+local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
+local reload = text(panel, "Reload", "↻", 298, 6, 32, 32, 18, mint, true)
+local fold = text(panel, "Fold", "−", 336, 6, 32, 32, 21, light, true)
+local close = text(panel, "Close", "×", 374, 6, 32, 32, 21, light, true)
 copyBtn.Font = Enum.Font.GothamBold
 copyBtn.TextXAlignment = Enum.TextXAlignment.Center
 reload.TextXAlignment = Enum.TextXAlignment.Center
 fold.TextXAlignment = Enum.TextXAlignment.Center
 close.TextXAlignment = Enum.TextXAlignment.Center
 
-local function toggle(name, caption, y, pillW)
-    local pw = pillW or 62
-    local row = text(panel, name, "", 12, y, 256, 43, 14, light, true)
-    text(row, "Caption", caption, 12, 0, 232 - pw, 43, 14, light)
-    local flag = text(row, "State", "", 244 - pw, 8, pw, 27, 12, ink)
+local function tabBtn(name, label, x, w)
+    local b = text(panel, name, label, x, 44, w, 30, 12, light, true)
+    b.Font = Enum.Font.GothamBold
+    b.TextXAlignment = Enum.TextXAlignment.Center
+    return b
+end
+local tabFruit = tabBtn("TabFruit", "Trái Ác Quỷ", 12, 128)
+local tabServer = tabBtn("TabServer", "Server", 146, 128)
+local tabInfo = tabBtn("TabInfo", "Thông tin", 280, 128)
+
+local function makePage(name)
+    return make("Frame", panel, {
+        Name = name, Position = offset(12, 82), Size = offset(396, 154),
+        BackgroundTransparency = 1, BorderSizePixel = 0, Visible = false,
+    })
+end
+local pageFruit = makePage("PageFruit")
+local pageServer = makePage("PageServer")
+local pageInfo = makePage("PageInfo")
+
+local function toggle(parent, name, caption, x, y, w, pillW)
+    local pw = pillW or 58
+    local row = text(parent, name, "", x, y, w, 44, 13, light, true)
+    text(row, "Caption", caption, 10, 0, w - pw - 22, 44, 13, light)
+    local flag = text(row, "State", "", w - pw - 8, 9, pw, 26, 11, ink)
     flag.TextXAlignment = Enum.TextXAlignment.Center
     flag.BackgroundTransparency = 0
     flag.Font = Enum.Font.GothamBold
@@ -101,21 +120,70 @@ local function toggle(name, caption, y, pillW)
         flag.TextColor3 = (on or col) and ink or light
     end
 end
-local espButton, paintESP = toggle("ESP", "ESP trái", 48)
-local storeBtn, paintStore = toggle("AutoStore", "Auto cất trái", 98)
-local loadBtn, paintAutoLoad = toggle("AutoLoad", "Auto load menu", 148)
-local marineBtn, paintMarine = toggle("AutoMarine", "Auto Hải Quân", 198)
-local autoHopBtn, paintAutoHop = toggle("AutoHop", "Auto hop ko trái", 248)
-local hopModeBtn, paintHopMode = toggle("HopMode", "Kiểu auto hop", 298, 86)
-local summary = text(panel, "Summary", "", 15, 347, 250, 24, 14, light)
-local status = text(panel, "Status", "", 15, 371, 250, 23, 12, muted)
-local uptime = text(panel, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 15, 396, 250, 68, 13, mint)
-uptime.TextWrapped = true
-uptime.TextTruncate = Enum.TextTruncate.None
-local hopBtn = text(panel, "Hop", "Đổi server", 12, 470, 124, 38, 13, mint, true)
-local lowBtn = text(panel, "HopLow", "Ít người", 144, 470, 124, 38, 13, light, true)
+local espButton, paintESP = toggle(pageFruit, "ESP", "ESP trái", 0, 0, 194)
+local autoHopBtn, paintAutoHop = toggle(pageFruit, "AutoHop", "Auto hop ko trái", 0, 52, 194)
+local hopModeBtn, paintHopMode = toggle(pageFruit, "HopMode", "Kiểu hop", 0, 104, 194, 78)
+
+local fruitNote = text(pageFruit, "FruitNote", "Thu trái: Tự động\nCất trái: Tự động\nDelay hop: 15s", 202, 0, 194, 96, 13, mint)
+fruitNote.BackgroundTransparency = 0
+fruitNote.BackgroundColor3 = card
+fruitNote.TextWrapped = true
+fruitNote.TextTruncate = Enum.TextTruncate.None
+round(fruitNote, 9)
+make("UIPadding", fruitNote, {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10)})
+
+local hopBtn = text(pageFruit, "Hop", "Đổi server", 202, 104, 94, 44, 12, mint, true)
+local lowBtn = text(pageFruit, "HopLow", "Ít người", 302, 104, 94, 44, 12, light, true)
 hopBtn.Font, hopBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 lowBtn.Font, lowBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
+
+local loadBtn, paintAutoLoad = toggle(pageServer, "AutoLoad", "Auto load menu", 0, 0, 194)
+local marineBtn, paintMarine = toggle(pageServer, "AutoMarine", "Auto Hải Quân", 0, 52, 194)
+local uptime = text(pageServer, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 202, 0, 194, 96, 12, mint)
+uptime.BackgroundTransparency = 0
+uptime.BackgroundColor3 = card
+uptime.TextWrapped = true
+uptime.TextTruncate = Enum.TextTruncate.None
+round(uptime, 9)
+make("UIPadding", uptime, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 10)})
+
+local hopBtn2 = text(pageServer, "Hop2", "Đổi ngẫu nhiên", 0, 104, 194, 44, 13, mint, true)
+local lowBtn2 = text(pageServer, "HopLow2", "Server ít người", 202, 104, 194, 44, 13, light, true)
+hopBtn2.Font, hopBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
+lowBtn2.Font, lowBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
+
+local infoCard = text(pageInfo, "InfoCard", "Đang tải thông tin...", 0, 0, 396, 96, 12, light)
+infoCard.BackgroundTransparency = 0
+infoCard.BackgroundColor3 = card
+infoCard.TextWrapped = true
+infoCard.TextTruncate = Enum.TextTruncate.None
+round(infoCard, 9)
+make("UIPadding", infoCard, {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)})
+
+local cpBtn2 = text(pageInfo, "Copy2", "Copy Debug Log (CP)", 0, 104, 194, 44, 13, amber, true)
+local rlBtn2 = text(pageInfo, "Reload2", "Cập nhật Script (↻)", 202, 104, 194, 44, 13, mint, true)
+cpBtn2.Font, cpBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
+rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
+
+local tabs = {
+    {btn = tabFruit, page = pageFruit},
+    {btn = tabServer, page = pageServer},
+    {btn = tabInfo, page = pageInfo},
+}
+local function openTab(idx)
+    for i, t in ipairs(tabs) do
+        local on = i == idx
+        t.page.Visible = on
+        t.btn.BackgroundColor3 = on and mint or card
+        t.btn.TextColor3 = on and ink or light
+    end
+end
+for i, t in ipairs(tabs) do bind(t.btn.Activated, function() openTab(i) end) end
+openTab(1)
+
+local summary = text(panel, "Summary", "", 14, 244, 132, 26, 13, light)
+local status = text(panel, "Status", "", 148, 244, 258, 26, 12, muted)
+status.TextXAlignment = Enum.TextXAlignment.Right
 local reloading, hopping, statusHoldUntil = false, false, 0
 local function setNotice(msg, col, holdSec)
     status.Text = msg
@@ -151,17 +219,17 @@ local compact = false
 local function layout(x, y)
     local bounds = gui.AbsoluteSize
     if bounds.X < 1 or bounds.Y < 1 then return end
-    local height = compact and 44 or 522
-    scale.Scale = math.min(1, bounds.X / 280, bounds.Y / height)
-    panel.Size = offset(280, height)
+    local height = compact and 44 or 280
+    scale.Scale = math.min(1, bounds.X / 420, bounds.Y / height)
+    panel.Size = offset(420, height)
     panel.Position = offset(
-        math.clamp(x, 0, math.max(0, bounds.X - 280 * scale.Scale)),
+        math.clamp(x, 0, math.max(0, bounds.X - 420 * scale.Scale)),
         math.clamp(y, 0, math.max(0, bounds.Y - height * scale.Scale)))
 end
 local function fit()
     layout(panel.Position.X.Offset, panel.Position.Y.Offset)
 end
-layout(gui.AbsoluteSize.X - 294, 18)
+layout(gui.AbsoluteSize.X - 434, 18)
 bind(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
 bind(fold.Activated, function()
     compact = not compact
@@ -280,8 +348,16 @@ local function isFruitTool(t)
     if not t:IsA("Tool") then return false end
     return t:GetAttribute("OriginalName") ~= nil or t:FindFirstChild("Fruit") ~= nil or t.Name:lower():match("[%s_%-]fruit$") ~= nil
 end
+local huntToken = 0
+local function countFruits()
+    local n = 0
+    for item, entry in pairs(fruits) do
+        if fruitPart(item) == entry.part then n = n + 1 end
+    end
+    return n
+end
 local function storeFruits()
-    if not alive or not Settings.autoStore or storing or hopping or reloading then return end
+    if not alive or storing or hopping or reloading then return end
     local rem = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
     local cf = rem and rem:FindFirstChild("CommF_")
     if not cf then return end
@@ -296,24 +372,35 @@ local function storeFruits()
     if #list == 0 then return end
     storing = true
     task.spawn(function()
+        local storedAny = false
         for _, t in ipairs(list) do
-            if not alive or not Settings.autoStore or hopping or reloading then break end
+            if not alive or hopping or reloading then break end
             if t.Parent == player:FindFirstChild("Backpack") or t.Parent == player.Character then
                 local fname = tostring(t:GetAttribute("OriginalName") or t.Name)
                 pcall(cf.InvokeServer, cf, "StoreFruit", fname, t)
                 task.wait(0.35)
                 if t.Parent == player:FindFirstChild("Backpack") or t.Parent == player.Character then
                     storeFailed[t] = true
+                    huntToken = huntToken + 1
                     setNotice("Ko cất được (" .. fname .. ") — đổi server!", amber, 4)
                     storing = false
                     startHop(Settings.hopMode)
                     return
                 else
+                    storedAny = true
                     setNotice("Đã cất trái: " .. fname, mint, 4)
                 end
             end
         end
         storing = false
+        if storedAny and alive and Settings.autoHop and not hopping and not reloading and not bringing and countFruits() == 0 then
+            huntToken = huntToken + 1
+            task.wait(1.5)
+            if alive and Settings.autoHop and not hopping and not reloading and countFruits() == 0 then
+                setNotice("Đã thu & cất xong — đổi server!", mint, 4)
+                startHop(Settings.hopMode)
+            end
+        end
     end)
 end
 local function bringFruit(item, root)
@@ -371,10 +458,10 @@ local function refresh()
     if choice and hum and not hum.Sit and not hum.PlatformStand and not bringing then
         bringFruit(choice, root)
     end
-    if Settings.autoStore and not storing then storeFruits() end
+    if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.14 • " .. short) or "RADAR v4.14"
+    title.Text = compact and ("v4.15 • " .. short) or "RADAR v4.15"
     summary.Text = short
     if reloading or hopping or time() < statusHoldUntil then return end
     status.TextColor3 = muted
@@ -405,18 +492,16 @@ if type(readfile) == "function" then
         local v2 = raw:match("marine=([01])")
         local v3 = raw:match("autohop=([01])")
         local v4 = raw:match("hopmode=(%a+)")
-        local v5 = raw:match("store=([01])")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
         if v4 == "Asc" or v4 == "Desc" then Settings.hopMode = v4 end
-        if v5 then Settings.autoStore = (v5 == "1") end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nstore=%d",
-            Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode, Settings.autoStore and 1 or 0))
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s",
+            Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -678,7 +763,9 @@ local function startHop(sortOrder)
 end
 bind(hopBtn.Activated, function() startHop("Desc") end)
 bind(lowBtn.Activated, function() startHop("Asc") end)
-bind(reload.Activated, function()
+bind(hopBtn2.Activated, function() startHop("Desc") end)
+bind(lowBtn2.Activated, function() startHop("Asc") end)
+local function doReload()
     if reloading or hopping or not alive then return end
     reloading = true
     reload.Text = "…"
@@ -707,13 +794,15 @@ bind(reload.Activated, function()
         shutdown(true)
         task.spawn(fn)
     end)
-end)
-bind(copyBtn.Activated, function()
+end
+bind(reload.Activated, doReload)
+bind(rlBtn2.Activated, doReload)
+local function doCopy()
     local rs, lgt, ssv = game:GetService("ReplicatedStorage"), game:GetService("Lighting"), game:GetService("SoundService")
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.14 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.15 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -870,13 +959,14 @@ bind(copyBtn.Activated, function()
     if type(cp) == "function" then pcall(cp, txt) end
     if type(writefile) == "function" then pcall(writefile, "radar_debug.txt", txt) end
     setNotice(string.format("Copy %d dòng (ts=%d kw=%d gc=%d)", #out, #tsHits, #kwHits, #gcHits), mint, 5)
-end)
+end
+bind(copyBtn.Activated, doCopy)
+bind(cpBtn2.Activated, doCopy)
 bind(close.Activated, function()
     shutdown(true)
 end)
 bind(gui.Destroying, stopFn)
 paintESP(Settings.esp)
-paintStore(Settings.autoStore)
 paintAutoLoad(Settings.autoLoad)
 paintMarine(Settings.autoMarine)
 paintAutoHop(Settings.autoHop)
@@ -886,14 +976,6 @@ local function drawHopMode()
 end
 drawHopMode()
 syncAutoLoad(true)
-local huntToken = 0
-local function countFruits()
-    local n = 0
-    for item, entry in pairs(fruits) do
-        if fruitPart(item) == entry.part then n = n + 1 end
-    end
-    return n
-end
 local function joinMarines()
     if not alive or not Settings.autoMarine then return end
     if player.Team and (player.Team.Name == "Marines" or player.Team.Name == "Pirates") and player.Character then return end
@@ -925,20 +1007,20 @@ local function runAutoHunt()
         if Settings.autoMarine then joinMarines() end
         if not alive or tok ~= huntToken or not Settings.autoHop then return end
         local waitEnd = time() + Settings.hopDelay
-        while alive and tok == huntToken and Settings.autoHop and time() < waitEnd do
+        while alive and tok == huntToken and Settings.autoHop do
             local n = countFruits()
-            if n > 0 then
-                setNotice("Có " .. n .. " trái — giữ server!", mint, 6)
-                return
+            if n > 0 or bringing or storing then
+                setNotice(n > 0 and ("Đang thu trái (" .. n .. ")...") or "Đang cất trái...", mint, 2)
+                waitEnd = time() + 2.5
+            elseif time() >= waitEnd then
+                break
+            else
+                setNotice(string.format("Ko có trái — đổi sau %ds...", math.max(1, math.ceil(waitEnd - time()))), amber, 1)
             end
-            setNotice(string.format("Ko có trái — đổi sau %ds...", math.max(1, math.ceil(waitEnd - time()))), amber, 1)
             task.wait(0.5)
         end
         if not alive or tok ~= huntToken or not Settings.autoHop or hopping or reloading then return end
-        local n = countFruits()
-        if n > 0 then
-            setNotice("Có " .. n .. " trái — giữ server!", mint, 6)
-        else
+        if countFruits() == 0 and not bringing and not storing then
             setNotice("Đang đổi server (" .. (Settings.hopMode == "Desc" and "Ngẫu nhiên" or "Ít người") .. ")...", amber, 4)
             startHop(Settings.hopMode)
         end
@@ -965,18 +1047,6 @@ bind(autoHopBtn.Activated, function()
         setNotice("Đã tắt auto hop", muted, 3)
     end
 end)
-bind(storeBtn.Activated, function()
-    Settings.autoStore = not Settings.autoStore
-    paintStore(Settings.autoStore)
-    saveCfg()
-    if Settings.autoStore then
-        table.clear(storeFailed)
-        storeFruits()
-        setNotice("Đã bật auto cất trái", mint, 3)
-    else
-        setNotice("Đã tắt auto cất trái", muted, 3)
-    end
-end)
 bind(hopModeBtn.Activated, function()
     Settings.hopMode = Settings.hopMode == "Desc" and "Asc" or "Desc"
     drawHopMode()
@@ -988,6 +1058,9 @@ local nextClock = 0
 while alive and gui.Parent == playerGui do
     if time() >= nextClock then
         updateUptime()
+        infoCard.Text = string.format("PlaceId: %s  •  Players: %d\nJobId: %s\nPhe: %s  •  Trái: %d",
+            tostring(game.PlaceId), #Players:GetPlayers(), tostring(game.JobId),
+            player.Team and player.Team.Name or "Chưa chọn", countFruits())
         nextClock = time() + 1
     end
     refresh()
