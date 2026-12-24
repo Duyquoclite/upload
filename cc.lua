@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.74", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.75", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -555,12 +555,10 @@ local function storeFruits()
         storing = false
         if keepHigh then return end
         if hopLow and alive and not hopping and not reloading then
-            huntToken = huntToken + 1
             startHop(Settings.hopMode)
             return
         end
         if storedAny and alive and Settings.autoHop and not hopping and not reloading and not bringing and countFruits() == 0 then
-            huntToken = huntToken + 1
             task.wait(1.5)
             if alive and Settings.autoHop and not hopping and not reloading and countFruits() == 0 then
                 setNotice("Đã thu & cất xong — đổi server!", mint, 4)
@@ -735,7 +733,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.74"
+    title.Text = "RADAR v4.75"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1066,26 +1064,24 @@ local function startHop(sortOrder)
             local okT, errT
             if sb then
                 okT, errT = pcall(sb.InvokeServer, sb, "teleport", s.id)
+                if okT and errT == false then okT, errT = false, "Server từ chối teleport" end
             else
                 okT, errT = pcall(Teleport.TeleportToPlaceInstance, Teleport, game.PlaceId, s.id, player)
             end
             if not okT then
                 failReason = tostring(errT)
             else
-                local untilT = time() + 4.5
+                local untilT = time() + 5
                 while alive and time() < untilT and not failReason do task.wait(0.15) end
             end
             if not alive then return finish() end
-            if not failReason then
-                return finish("Đang chuyển server...", mint)
-            end
             pcall(Gui.ClearError, Gui)
-            if failResult == Enum.TeleportResult.Unauthorized or failReason:lower():find("unauth") then
+            if failReason and (failResult == Enum.TeleportResult.Unauthorized or failReason:lower():find("unauth")) then
                 return finish("Game chặn hop (773) - bấm CP gửi log RS", amber)
             end
-            task.wait(0.45)
+            task.wait(0.35)
         end
-        finish("Không vào được server (" .. tostring(failReason or "Full") .. ")", amber)
+        finish("Không vào được server (" .. tostring(failReason or "Timeout") .. ") — thử lại sau", amber)
     end)
 end
 bind(hopBtn.Activated, function() startHop("Desc") end)
@@ -1137,7 +1133,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.74 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.75 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -1241,11 +1237,15 @@ local function runAutoHunt()
     task.spawn(function()
         if Settings.autoMarine then joinMarines() end
         if not alive or tok ~= huntToken or not Settings.autoHop then return end
-        local function hasHeldHighFruit()
+        local function hasHeldFruit(highOnly)
             for _, box in ipairs({player:FindFirstChild("Backpack"), player.Character}) do
                 if box then
                     for _, t in ipairs(box:GetChildren()) do
-                        if isFruitTool(t) and Settings._high and Settings._high(t) then return true end
+                        if isFruitTool(t) then
+                            local hi = Settings._high and Settings._high(t)
+                            if highOnly and hi then return true end
+                            if not highOnly and storeFailed[t] and not hi then return true end
+                        end
                     end
                 end
             end
@@ -1253,24 +1253,30 @@ local function runAutoHunt()
         end
         local waitEnd = time() + Settings.hopDelay
         while alive and tok == huntToken and Settings.autoHop do
-            local n = countFruits()
-            if n > 0 or bringing or storing then
-                setNotice(n > 0 and ("Đang thu trái (" .. n .. ")...") or "Đang cất trái...", mint, 2)
-                waitEnd = time() + 2.5
-            elseif hasHeldHighFruit() then
-                setNotice("Đang giữ trái >= 1M (kho đầy) — dừng hop", amber, 2)
+            if hopping or reloading then
                 waitEnd = time() + 3
-            elseif time() >= waitEnd then
-                break
             else
-                setNotice(string.format("Ko có trái — đổi sau %ds...", math.max(1, math.ceil(waitEnd - time()))), amber, 1)
+                local n = countFruits()
+                if n > 0 or bringing or storing then
+                    setNotice(n > 0 and ("Đang thu trái (" .. n .. ")...") or "Đang cất trái...", mint, 2)
+                    waitEnd = time() + 2.5
+                elseif hasHeldFruit(true) then
+                    setNotice("Đang giữ trái >= 1M (kho đầy) — dừng hop", amber, 2)
+                    waitEnd = time() + 3
+                else
+                    if hasHeldFruit(false) then waitEnd = math.min(waitEnd, time() + 3) end
+                    if time() >= waitEnd then
+                        setNotice("Đang đổi server (" .. (Settings.hopMode == "Desc" and "Ngẫu nhiên" or "Ít người") .. ")...", amber, 4)
+                        startHop(Settings.hopMode)
+                        while alive and tok == huntToken and hopping do task.wait(0.25) end
+                        waitEnd = time() + 5
+                    else
+                        local pfx = hasHeldFruit(false) and "Kho đầy (< 1M) — đổi sau %ds..." or "Ko có trái — đổi sau %ds..."
+                        setNotice(string.format(pfx, math.max(1, math.ceil(waitEnd - time()))), amber, 1)
+                    end
+                end
             end
             task.wait(0.5)
-        end
-        if not alive or tok ~= huntToken or not Settings.autoHop or hopping or reloading then return end
-        if countFruits() == 0 and not bringing and not storing then
-            setNotice("Đang đổi server (" .. (Settings.hopMode == "Desc" and "Ngẫu nhiên" or "Ít người") .. ")...", amber, 4)
-            startHop(Settings.hopMode)
         end
     end)
 end
