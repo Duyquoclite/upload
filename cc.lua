@@ -3,6 +3,7 @@
 local Settings = {
     esp = true,
     collect = false,
+    bring = false,
     autoLoad = true,
     autoMarine = true,
     autoHop = false,
@@ -57,7 +58,7 @@ local function round(obj, px)
     make("UICorner", obj, {CornerRadius = UDim.new(0, px)})
 end
 local panel = make("Frame", gui, {
-    Name = "Panel", Size = offset(280, 522), BackgroundColor3 = ink,
+    Name = "Panel", Size = offset(280, 572), BackgroundColor3 = ink,
     BorderSizePixel = 0, Active = true, ClipsDescendants = true,
 })
 round(panel, 14)
@@ -75,7 +76,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.12", 14, 5, 101, 36, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.13", 14, 5, 101, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 120, 6, 32, 32, 13, amber, true)
@@ -105,17 +106,18 @@ local function toggle(name, caption, y, pillW)
 end
 local espButton, paintESP = toggle("ESP", "ESP trái", 48)
 local autoButton, paintAuto = toggle("Collect", "Tự nhặt trái", 98)
-local loadBtn, paintAutoLoad = toggle("AutoLoad", "Auto load menu", 148)
-local marineBtn, paintMarine = toggle("AutoMarine", "Auto Hải Quân", 198)
-local autoHopBtn, paintAutoHop = toggle("AutoHop", "Auto hop ko trái", 248)
-local hopModeBtn, paintHopMode = toggle("HopMode", "Kiểu auto hop", 298, 86)
-local summary = text(panel, "Summary", "", 15, 347, 250, 24, 14, light)
-local status = text(panel, "Status", "", 15, 371, 250, 23, 12, muted)
-local uptime = text(panel, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 15, 396, 250, 68, 13, mint)
+local bringBtn, paintBring = toggle("Bring", "Thu trái (ko bay)", 148)
+local loadBtn, paintAutoLoad = toggle("AutoLoad", "Auto load menu", 198)
+local marineBtn, paintMarine = toggle("AutoMarine", "Auto Hải Quân", 248)
+local autoHopBtn, paintAutoHop = toggle("AutoHop", "Auto hop ko trái", 298)
+local hopModeBtn, paintHopMode = toggle("HopMode", "Kiểu auto hop", 348, 86)
+local summary = text(panel, "Summary", "", 15, 397, 250, 24, 14, light)
+local status = text(panel, "Status", "", 15, 421, 250, 23, 12, muted)
+local uptime = text(panel, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 15, 446, 250, 68, 13, mint)
 uptime.TextWrapped = true
 uptime.TextTruncate = Enum.TextTruncate.None
-local hopBtn = text(panel, "Hop", "Đổi server", 12, 470, 124, 38, 13, mint, true)
-local lowBtn = text(panel, "HopLow", "Ít người", 144, 470, 124, 38, 13, light, true)
+local hopBtn = text(panel, "Hop", "Đổi server", 12, 520, 124, 38, 13, mint, true)
+local lowBtn = text(panel, "HopLow", "Ít người", 144, 520, 124, 38, 13, light, true)
 hopBtn.Font, hopBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 lowBtn.Font, lowBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 local reloading, hopping, statusHoldUntil = false, false, 0
@@ -153,7 +155,7 @@ local compact = false
 local function layout(x, y)
     local bounds = gui.AbsoluteSize
     if bounds.X < 1 or bounds.Y < 1 then return end
-    local height = compact and 44 or 522
+    local height = compact and 44 or 572
     scale.Scale = math.min(1, bounds.X / 280, bounds.Y / height)
     panel.Size = offset(280, height)
     panel.Position = offset(
@@ -368,6 +370,40 @@ local function start(item, hum, root)
     end)
 end
 
+local bringing = false
+local function bringFruit(item, root)
+    local entry = fruits[item]
+    if not entry then return end
+    bringing = true
+    entry.retryAt = time() + Settings.retryAfter
+    task.spawn(function()
+        local tt = item:FindFirstChildWhichIsA("TouchTransmitter", true)
+        local tp = (tt and tt.Parent and tt.Parent:IsA("BasePart")) and tt.Parent or entry.part
+        if type(firetouchinterest) == "function" then
+            pcall(firetouchinterest, root, tp, 0)
+            task.wait(0.05)
+            pcall(firetouchinterest, root, tp, 1)
+        end
+        if not entry.part.Anchored then
+            pcall(function() entry.part.CanCollide = false; entry.part.CFrame = root.CFrame end)
+        end
+        if type(fireproximityprompt) == "function" then
+            local pr = item:FindFirstChildWhichIsA("ProximityPrompt", true)
+            if pr and pr.Enabled then pcall(fireproximityprompt, pr) end
+        end
+        task.wait(0.35)
+        if alive then
+            if fruitPart(item) ~= entry.part then
+                setNotice("Đã thu trái: " .. item.Name, mint, 4)
+            else
+                entry.reason = "Server chặn thu xa"
+                setNotice("Chặn thu xa (" .. item.Name .. ")", amber, 3)
+            end
+        end
+        bringing = false
+    end)
+end
+
 local function refresh()
     if route and not current(route) then stop() end
     local hum, root = actor()
@@ -387,22 +423,26 @@ local function refresh()
             mark(item, entry, distance, route and route.item == item)
         end
     end
-    if Settings.collect and not route and choice and hum and not hum.Sit and not hum.PlatformStand then
-        start(choice, hum, root)
+    if choice and hum and not hum.Sit and not hum.PlatformStand then
+        if Settings.bring and not bringing then
+            bringFruit(choice, root)
+        elseif Settings.collect and not route and not Settings.bring then
+            start(choice, hum, root)
+        end
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.12 • " .. short) or "RADAR v4.12"
+    title.Text = compact and ("v4.13 • " .. short) or "RADAR v4.13"
     summary.Text = short
     if reloading or hopping or time() < statusHoldUntil then return end
     status.TextColor3 = muted
-    if not Settings.esp and not Settings.collect then
+    if not Settings.esp and not Settings.collect and not Settings.bring then
         status.Text = "Đã tắt theo dõi"
     elseif not hum then
         status.Text = "Chờ nhân vật hồi sinh"
     elseif not nearest then
         status.Text = "Đang chờ trái xuất hiện"
-    elseif not Settings.collect then
+    elseif not Settings.collect and not Settings.bring then
         status.Text = "Gần nhất: " .. nearest.Name
     elseif hum.Sit or hum.PlatformStand then
         status.Text = "Tạm dừng khi ngồi hoặc bị giữ"
@@ -430,16 +470,18 @@ if type(readfile) == "function" then
         local v2 = raw:match("marine=([01])")
         local v3 = raw:match("autohop=([01])")
         local v4 = raw:match("hopmode=(%a+)")
+        local v5 = raw:match("bring=([01])")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
         if v4 == "Asc" or v4 == "Desc" then Settings.hopMode = v4 end
+        if v5 then Settings.bring = (v5 == "1") end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s",
-            Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode))
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nbring=%d",
+            Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode, Settings.bring and 1 or 0))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -748,7 +790,7 @@ bind(copyBtn.Activated, function()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.12 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.13 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -912,6 +954,7 @@ end)
 bind(gui.Destroying, stopFn)
 paintESP(Settings.esp)
 paintAuto(Settings.collect)
+paintBring(Settings.bring)
 paintAutoLoad(Settings.autoLoad)
 paintMarine(Settings.autoMarine)
 paintAutoHop(Settings.autoHop)
@@ -1000,6 +1043,19 @@ bind(autoHopBtn.Activated, function()
         setNotice("Đã tắt auto hop", muted, 3)
     end
 end)
+bind(bringBtn.Activated, function()
+    Settings.bring = not Settings.bring
+    paintBring(Settings.bring)
+    saveCfg()
+    if Settings.bring then
+        for _, entry in pairs(fruits) do entry.retryAt = 0 end
+        stop()
+        setNotice("Đã bật thu trái (ko bay)", mint, 3)
+    else
+        setNotice("Đã tắt thu trái", muted, 3)
+    end
+    refresh()
+end)
 bind(hopModeBtn.Activated, function()
     Settings.hopMode = Settings.hopMode == "Desc" and "Asc" or "Desc"
     drawHopMode()
@@ -1013,7 +1069,7 @@ while alive and gui.Parent == playerGui do
         updateUptime()
         nextClock = time() + 1
     end
-    if Settings.collect or Settings.esp then
+    if Settings.collect or Settings.esp or Settings.bring then
         refresh()
     end
     task.wait(route and 0.25 or 0.5)
