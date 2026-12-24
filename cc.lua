@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.80", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.81", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -283,7 +283,7 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
     Settings._stats = {ok = {}, fail = {}}
     local function normName(s)
         local nm = tostring(s or "Fruit"):gsub("[|=\r\n]", " "):gsub("^%s+", ""):gsub("%s+$", "")
-        nm = nm:gsub("^[Tt]r%C3%A1i%s+", ""):gsub("^[Tt]rai%s+", ""):gsub("%s+[Ff]ruit$", "")
+        nm = nm:gsub("^[Tt]r\195\161i%s+", ""):gsub("^[Tt]rai%s+", ""):gsub("%s+[Ff]ruit$", "")
         local a, b = nm:match("^(.+)%-(.+)$")
         if a and a:lower() == b:lower() then nm = a end
         return nm ~= "" and nm or "Fruit"
@@ -300,7 +300,10 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
         for k, v in pairs(m) do
             if v > 0 then arr[#arr + 1] = {k = k, v = v}; tot = tot + v end
         end
-        table.sort(arr, function(a, b) return a.v ~= b.v and a.v > b.v or a.k < b.k end)
+        table.sort(arr, function(a, b)
+            if a.v ~= b.v then return a.v > b.v end
+            return a.k < b.k
+        end)
         local lines = {}
         for _, it in ipairs(arr) do lines[#lines + 1] = "• " .. it.k .. " x" .. it.v end
         local h = math.max(88, math.max(1, #lines) * 15 + 10)
@@ -859,7 +862,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.80"
+    title.Text = "RADAR v4.81"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1261,7 +1264,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.80 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.81 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
