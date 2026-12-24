@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.77", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.78", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -625,30 +625,42 @@ local function storeFruits()
     storing = true
     task.spawn(function()
         local storedAny, keepHigh, hopLow = false, false, false
-        for _, t in ipairs(list) do
-            if not alive or hopping or reloading then break end
-            if t.Parent == player:FindFirstChild("Backpack") or t.Parent == player.Character then
-                local fname = tostring(t:GetAttribute("OriginalName") or t.Name)
-                pcall(cf.InvokeServer, cf, "StoreFruit", fname, t)
-                task.wait(0.35)
-                if t.Parent == player:FindFirstChild("Backpack") or t.Parent == player.Character then
-                    storeFailed[t] = true
-                    if Settings._addFruitStat then Settings._addFruitStat(false, fname) end
-                    if Settings._high and Settings._high(t) then
-                        keepHigh = true
-                        huntToken = huntToken + 1
-                        setNotice("Kho đầy trái >= 1M (" .. fname .. ") — giữ trái!", amber, 5)
-                    else
-                        hopLow = true
-                        setNotice("Kho đầy (" .. fname .. " < 1M) — chờ " .. Settings.hopDelay .. "s đổi server!", amber, 4)
+        pcall(function()
+            for _, t in ipairs(list) do
+                if not alive or hopping or reloading then break end
+                local bp, ch = player:FindFirstChild("Backpack"), player.Character
+                if t.Parent == bp or t.Parent == ch then
+                    local fname = tostring(t:GetAttribute("OriginalName") or t.Name)
+                    local done = false
+                    task.spawn(function()
+                        pcall(cf.InvokeServer, cf, "StoreFruit", fname, t)
+                        done = true
+                    end)
+                    for _ = 1, 15 do
+                        if done or not alive or (t.Parent ~= bp and t.Parent ~= ch) then break end
+                        task.wait(0.1)
                     end
-                else
-                    storedAny = true
-                    if Settings._addFruitStat then Settings._addFruitStat(true, fname) end
-                    setNotice("Đã cất trái: " .. fname, mint, 4)
+                    task.wait(0.25)
+                    bp, ch = player:FindFirstChild("Backpack"), player.Character
+                    if t.Parent == bp or t.Parent == ch then
+                        storeFailed[t] = true
+                        if Settings._addFruitStat then Settings._addFruitStat(false, fname) end
+                        if Settings._high and Settings._high(t) then
+                            keepHigh = true
+                            huntToken = huntToken + 1
+                            setNotice("Kho đầy trái >= 1M (" .. fname .. ") — giữ trái!", amber, 5)
+                        else
+                            hopLow = true
+                            setNotice("Kho đầy (" .. fname .. " < 1M) — chờ " .. Settings.hopDelay .. "s đổi server!", amber, 4)
+                        end
+                    else
+                        storedAny = true
+                        if Settings._addFruitStat then Settings._addFruitStat(true, fname) end
+                        setNotice("Đã cất trái: " .. fname, mint, 4)
+                    end
                 end
             end
-        end
+        end)
         storing = false
         if keepHigh then return end
         if hopLow and alive and not hopping and not reloading then
@@ -839,7 +851,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.77"
+    title.Text = "RADAR v4.78"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1239,7 +1251,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.77 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.78 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
