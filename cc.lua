@@ -86,7 +86,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.33", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.34", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -659,7 +659,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.33"
+    title.Text = "RADAR v4.34"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1044,7 +1044,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.33 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.34 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1378,24 +1378,68 @@ bind(targetBtn.Activated, function()
     saveCfg()
     setNotice("Mục tiêu: " .. (Settings.attackTarget == "All" and "Quái + Người" or "Chỉ Quái"), mint, 3)
 end)
+local function applyJump(hum)
+    if not hum then return end
+    local jp = Settings.jumpMode == 2 and 165 or (Settings.jumpMode == 1 and 105 or 50)
+    pcall(function()
+        if not hum.UseJumpPower then hum.UseJumpPower = true end
+        hum.JumpPower = jp
+    end)
+end
+local function boostMover(ch)
+    if not Settings.fastDash or not ch then return end
+    if ch:IsA("BodyVelocity") then
+        local v = ch.Velocity
+        local h = Vector3.new(v.X, 0, v.Z)
+        if h.Magnitude > 10 then ch.Velocity = h.Unit * 190 + Vector3.new(0, v.Y, 0) end
+    elseif ch:IsA("LinearVelocity") then
+        local v = ch.VectorVelocity
+        local h = Vector3.new(v.X, 0, v.Z)
+        if h.Magnitude > 10 then ch.VectorVelocity = h.Unit * 190 + Vector3.new(0, v.Y, 0) end
+    end
+end
+local charConns = {}
+local function hookChar(char)
+    for _, c in ipairs(charConns) do pcall(function() c:Disconnect() end) end
+    charConns = {}
+    if not char then return end
+    task.defer(function()
+        if not alive or player.Character ~= char then return end
+        local hum = char:WaitForChild("Humanoid", 5)
+        local root = char:WaitForChild("HumanoidRootPart", 5)
+        if hum and Settings.jumpMode > 0 then applyJump(hum) end
+        if root then
+            table.insert(charConns, root.ChildAdded:Connect(function(ch)
+                if not alive then return end
+                task.defer(boostMover, ch)
+                if Settings.fastDash and char:GetAttribute("DashCooldown") then
+                    pcall(function() char:SetAttribute("DashCooldown", 0) end)
+                end
+            end))
+            if Settings.fastDash then
+                for _, ch in ipairs(root:GetChildren()) do boostMover(ch) end
+            end
+        end
+    end)
+end
+if player.Character then hookChar(player.Character) end
+bind(player.CharacterAdded, hookChar)
+bind(gui.Destroying, function()
+    for _, c in ipairs(charConns) do pcall(function() c:Disconnect() end) end
+    charConns = {}
+end)
 bind(speedBtn.Activated, function()
     Settings.speedMode = (Settings.speedMode + 1) % 3
     drawMoveOpts()
     saveCfg()
-    if Settings.speedMode == 0 then
-        local h = actor()
-        if h then pcall(function() h.WalkSpeed = 16 end) end
-    end
     setNotice("Tốc chạy: " .. spdNames[Settings.speedMode], mint, 3)
 end)
 bind(jumpBtn.Activated, function()
     Settings.jumpMode = (Settings.jumpMode + 1) % 3
     drawMoveOpts()
     saveCfg()
-    if Settings.jumpMode == 0 then
-        local h = actor()
-        if h then pcall(function() h.JumpPower = 50 end) end
-    end
+    local hum = actor()
+    if hum then applyJump(hum) end
     setNotice("Nhảy: " .. jmpNames[Settings.jumpMode], mint, 3)
 end)
 bind(infJumpBtn.Activated, function()
@@ -1408,6 +1452,12 @@ bind(dashBtn.Activated, function()
     Settings.fastDash = not Settings.fastDash
     drawMoveOpts()
     saveCfg()
+    if Settings.fastDash then
+        local _, root = actor()
+        if root then
+            for _, ch in ipairs(root:GetChildren()) do boostMover(ch) end
+        end
+    end
     setNotice(Settings.fastDash and "Đã bật Lướt siêu nhanh" or "Đã tắt Lướt siêu nhanh", Settings.fastDash and mint or muted, 3)
 end)
 bind(waterBtn.Activated, function()
@@ -1421,89 +1471,34 @@ bind(waterBtn.Activated, function()
     end
     setNotice(Settings.walkWater and "Đã bật Đi trên biển" or "Đã tắt Đi trên biển", Settings.walkWater and mint or muted, 3)
 end)
-local dashUntil, dashCd, dashDir = 0, 0, Vector3.zero
-local function triggerDash(hum, root)
-    local now = time()
-    if now < dashCd then return end
-    dashCd = now + 0.24
-    dashUntil = now + 0.22
-    local mv = hum.MoveDirection
-    local lv = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
-    dashDir = mv.Magnitude > 0.05 and mv.Unit or (lv.Magnitude > 0.05 and lv.Unit or Vector3.new(0, 0, -1))
-end
-bind(Input.InputBegan, function(inp, gp)
-    if gp or not alive or not Settings.fastDash then return end
-    if inp.KeyCode == Enum.KeyCode.Q then
-        local hum, root = actor()
-        if hum and root and not hum.Sit then triggerDash(hum, root) end
-    end
-end)
 bind(Input.JumpRequest, function()
     if not alive or not Settings.infJump then return end
     local hum, root = actor()
-    if not hum or not root then return end
+    if not hum or not root or hum.Sit or root.Anchored then return end
     local jv = Settings.jumpMode == 2 and 165 or (Settings.jumpMode == 1 and 105 or 55)
     hum:ChangeState(Enum.HumanoidStateType.Jumping)
     local v = root.AssemblyLinearVelocity
     root.AssemblyLinearVelocity = Vector3.new(v.X, math.max(v.Y, jv), v.Z)
 end)
-bind(Run.Heartbeat, function(dt)
-    if not alive then return end
-    if Settings.speedMode == 0 and Settings.jumpMode == 0 and not Settings.fastDash and not Settings.walkWater then return end
+bind(Run.RenderStepped, function(dt)
+    if not alive or Settings.speedMode == 0 then return end
     local hum, root = actor()
-    if not hum or not root then return end
-    if Settings.walkWater then
-        local mp = workspace:FindFirstChild("Map")
-        local wb = mp and mp:FindFirstChild("WaterBase-Plane")
-        if wb and wb:IsA("BasePart") then
-            local can = root.Position.Y > wb.Position.Y - 2
-            if wb.CanCollide ~= can then wb.CanCollide = can end
-        end
+    if not hum or not root or root.Anchored or hum.PlatformStand or hum.Sit or hum.WalkSpeed <= 2 then return end
+    local md = hum.MoveDirection
+    if md.Magnitude > 0.05 then
+        local extra = Settings.speedMode == 1 and 85 or 145
+        root.CFrame = root.CFrame + md * (extra * math.min(dt, 0.05))
     end
-    if Settings.jumpMode > 0 then
-        local jv = Settings.jumpMode == 1 and 105 or 165
-        if not hum.UseJumpPower then pcall(function() hum.UseJumpPower = true end) end
-        if hum.JumpPower ~= jv then pcall(function() hum.JumpPower = jv end) end
-    end
-    if root.Anchored or hum.Sit then return end
-    local dtc = math.min(dt, 0.05)
-    local charging = hum.PlatformStand or (hum.WalkSpeed <= 2 and time() >= dashUntil)
-    if Settings.speedMode > 0 and not charging then
-        local ws = Settings.speedMode == 1 and 75 or 90
-        local extra = Settings.speedMode == 1 and 65 or 125
-        if hum.WalkSpeed ~= ws then pcall(function() hum.WalkSpeed = ws end) end
-        if hum.MoveDirection.Magnitude > 0.05 then
-            root.CFrame = root.CFrame + hum.MoveDirection * (extra * dtc)
-        end
-    end
-    if Settings.fastDash and not hum.PlatformStand then
-        local hv = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
-        if hv.Magnitude > 44 and time() >= dashCd then
-            triggerDash(hum, root)
-        end
-        for _, ch in ipairs(root:GetChildren()) do
-            if ch:IsA("BodyVelocity") then
-                local v = ch.Velocity
-                local h = Vector3.new(v.X, 0, v.Z)
-                if h.Magnitude > 10 then
-                    ch.Velocity = h.Unit * 210 + Vector3.new(0, v.Y, 0)
-                end
-            elseif ch:IsA("LinearVelocity") then
-                local v = ch.VectorVelocity
-                local h = Vector3.new(v.X, 0, v.Z)
-                if h.Magnitude > 10 then
-                    ch.VectorVelocity = h.Unit * 210 + Vector3.new(0, v.Y, 0)
-                end
-            end
-        end
-        if time() < dashUntil and dashDir.Magnitude > 0.05 then
-            root.CFrame = root.CFrame + dashDir * (210 * dtc)
-            local av = root.AssemblyLinearVelocity
-            local carry = Settings.speedMode > 0 and 150 or 110
-            root.AssemblyLinearVelocity = dashDir * carry + Vector3.new(0, av.Y, 0)
-        end
-        local ch = player.Character
-        if ch and ch:GetAttribute("DashCooldown") then ch:SetAttribute("DashCooldown", 0) end
+end)
+bind(Run.Heartbeat, function()
+    if not alive or not Settings.walkWater then return end
+    local _, root = actor()
+    if not root then return end
+    local mp = workspace:FindFirstChild("Map")
+    local wb = mp and mp:FindFirstChild("WaterBase-Plane")
+    if wb and wb:IsA("BasePart") then
+        local can = root.Position.Y > wb.Position.Y - 2
+        if wb.CanCollide ~= can then wb.CanCollide = can end
     end
 end)
 local function getNetAttack()
