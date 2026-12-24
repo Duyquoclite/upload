@@ -3,15 +3,20 @@
 local Settings = {
     esp = true,
     collect = false,
+    autoLoad = true,
     speed = 1000, -- studs per second
     retryAfter = 12,          -- seconds before trying an inaccessible fruit again
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
 }
 
+if not game:IsLoaded() then game.Loaded:Wait() end
 local Players = game:GetService("Players")
 local Tween = game:GetService("TweenService")
 local Input = game:GetService("UserInputService")
+local Http = game:GetService("HttpService")
+local Teleport = game:GetService("TeleportService")
 local player = Players.LocalPlayer
+while not player do task.wait(0.1) player = Players.LocalPlayer end
 local playerGui = player:WaitForChild("PlayerGui")
 local guiName = "FruitRadarLocalUI"
 local env = (type(getgenv) == "function" and getgenv()) or _G
@@ -47,7 +52,7 @@ local function round(obj, px)
     make("UICorner", obj, {CornerRadius = UDim.new(0, px)})
 end
 local panel = make("Frame", gui, {
-    Name = "Panel", Size = offset(280, 278), BackgroundColor3 = ink,
+    Name = "Panel", Size = offset(280, 372), BackgroundColor3 = ink,
     BorderSizePixel = 0, Active = true, ClipsDescendants = true,
 })
 round(panel, 14)
@@ -65,7 +70,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.6", 14, 5, 101, 36, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.9", 14, 5, 101, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 120, 6, 32, 32, 13, amber, true)
@@ -94,11 +99,22 @@ local function toggle(name, caption, y)
 end
 local espButton, paintESP = toggle("ESP", "ESP trái", 48)
 local autoButton, paintAuto = toggle("Collect", "Tự nhặt trái", 98)
-local summary = text(panel, "Summary", "", 15, 147, 250, 24, 14, light)
-local status = text(panel, "Status", "", 15, 171, 250, 23, 12, muted)
-local uptime = text(panel, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 15, 196, 250, 68, 13, mint)
+local loadBtn, paintAutoLoad = toggle("AutoLoad", "Auto load menu", 148)
+local summary = text(panel, "Summary", "", 15, 197, 250, 24, 14, light)
+local status = text(panel, "Status", "", 15, 221, 250, 23, 12, muted)
+local uptime = text(panel, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 15, 246, 250, 68, 13, mint)
 uptime.TextWrapped = true
 uptime.TextTruncate = Enum.TextTruncate.None
+local hopBtn = text(panel, "Hop", "Đổi server", 12, 320, 124, 38, 13, mint, true)
+local lowBtn = text(panel, "HopLow", "Ít người", 144, 320, 124, 38, 13, light, true)
+hopBtn.Font, hopBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
+lowBtn.Font, lowBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
+local reloading, hopping, statusHoldUntil = false, false, 0
+local function setNotice(msg, col, holdSec)
+    status.Text = msg
+    status.TextColor3 = col or amber
+    statusHoldUntil = holdSec and (time() + holdSec) or 0
+end
 local first = player:GetAttribute("RadarObservedAt")
 if player:GetAttribute("RadarObservedJob") ~= game.JobId or type(first) ~= "number" or first > time() then
     first = time()
@@ -110,22 +126,25 @@ local function fmtClock(sec)
     return string.format("%02dh %02dm %02ds", math.floor(t / 3600), math.floor(t / 60) % 60, t % 60)
 end
 local function updateUptime()
-    local srv, now = workspace.DistributedGameTime, time()
+    local srv, now, epoch = workspace.DistributedGameTime, time(), os.time()
     local cli = math.max(0, now - first)
-    if math.abs(srv - now) > 5 then
-        local cycle = 14400 - (math.floor(math.max(0, srv)) % 14400)
+    local rs = game:GetService("ReplicatedStorage")
+    local st = workspace:GetAttribute("ServerStartTime") or rs:GetAttribute("ServerStartTime") or workspace:GetAttribute("StartTime")
+    local age = math.abs(srv - now) > 5 and srv or (type(st) == "number" and st > epoch - 2592000 and st <= epoch and (epoch - st) or nil)
+    if age then
+        local cycle = 14400 - (math.floor(math.max(0, age)) % 14400)
         uptime.TextColor3 = mint
-        uptime.Text = "Server Uptime: " .. fmtClock(srv) .. "\nTime in Server: " .. fmtClock(cli) .. "\nFist/Chalice (4h): " .. fmtClock(cycle)
+        uptime.Text = "Server Uptime: " .. fmtClock(age) .. "\nTime in Server: " .. fmtClock(cli) .. "\nFist/Chalice (4h): " .. fmtClock(cycle)
     else
         uptime.TextColor3 = amber
-        uptime.Text = "Time in Server: " .. fmtClock(cli) .. "\nServer Uptime: Cần API theo JobId\n(Game không cấp tuổi server ở client)"
+        uptime.Text = "Time in Server: " .. fmtClock(cli) .. "\nServer Uptime: Chưa có nguồn\nBấm CP ở server cũ gửi log"
     end
 end
 local compact = false
 local function layout(x, y)
     local bounds = gui.AbsoluteSize
     if bounds.X < 1 or bounds.Y < 1 then return end
-    local height = compact and 44 or 278
+    local height = compact and 44 or 372
     scale.Scale = math.min(1, bounds.X / 280, bounds.Y / height)
     panel.Size = offset(280, height)
     panel.Position = offset(
@@ -364,8 +383,9 @@ local function refresh()
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.6 • " .. short) or "RADAR v4.6"
+    title.Text = compact and ("v4.9 • " .. short) or "RADAR v4.9"
     summary.Text = short
+    if reloading or hopping or time() < statusHoldUntil then return end
     status.TextColor3 = muted
     if not Settings.esp and not Settings.collect then
         status.Text = "Đã tắt theo dõi"
@@ -393,6 +413,74 @@ bind(espButton.Activated, function()
     paintESP(Settings.esp)
     refresh()
 end)
+local CFG_FILE = "radar_cfg.txt"
+if type(readfile) == "function" then
+    local ok, raw = pcall(readfile, CFG_FILE)
+    if ok and type(raw) == "string" then
+        local v = raw:match("autoload=([01])")
+        if v then Settings.autoLoad = (v == "1") end
+    end
+end
+local function saveCfg()
+    if type(writefile) == "function" then
+        pcall(writefile, CFG_FILE, "autoload=" .. (Settings.autoLoad and "1" or "0"))
+    end
+end
+local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
+local clearQ = clear_teleport_queue or (syn and syn.clear_teleport_queue) or (fluxus and fluxus.clear_teleport_queue)
+local AUTO_PAYLOAD = [=[
+if not game:IsLoaded() then game.Loaded:Wait() end
+local ps = game:GetService("Players")
+while not ps.LocalPlayer do task.wait(0.1) end
+local g = type(getgenv) == "function" and getgenv() or _G
+if g.FruitRadarQueued then return end
+g.FruitRadarQueued = true
+local function get(u)
+    local ok, r = pcall(function() return game:HttpGet(u) end)
+    if ok and type(r) == "string" and #r > 0 then return r end
+    local q = request or http_request or (syn and syn.request) or (http and http.request)
+    if type(q) == "function" then
+        local o, res = pcall(q, {Url = u, Method = "GET"})
+        if o and type(res) == "table" and tonumber(res.StatusCode) == 200 then return res.Body end
+    end
+end
+local a = get("https://api.github.com/repos/Duyquoclite/upload/commits/main?_=" .. os.time())
+local sha = a and a:match('"sha"%s*:%s*"([0-9a-f]+)"')
+local src = get(sha and ("https://raw.githubusercontent.com/Duyquoclite/upload/" .. sha .. "/cc.lua") or ("https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua?t=" .. os.time()))
+local fn = type(src) == "string" and #src > 0 and loadstring(src)
+if type(fn) == "function" then task.spawn(fn) end
+]=]
+local function syncAutoLoad(reset)
+    if not Settings.autoLoad then
+        if type(clearQ) == "function" then pcall(clearQ) end
+        env.FruitRadarHopQueued = false
+        return false
+    end
+    if reset and type(clearQ) == "function" then
+        pcall(clearQ)
+        env.FruitRadarHopQueued = false
+    end
+    if env.FruitRadarHopQueued then return true end
+    if type(qfn) ~= "function" then return false end
+    local ok = pcall(qfn, AUTO_PAYLOAD)
+    env.FruitRadarHopQueued = ok
+    return ok
+end
+bind(loadBtn.Activated, function()
+    Settings.autoLoad = not Settings.autoLoad
+    paintAutoLoad(Settings.autoLoad)
+    saveCfg()
+    if Settings.autoLoad then
+        if syncAutoLoad() then
+            setNotice("Đã bật auto load khi đổi server", mint, 3)
+        else
+            setNotice("Executor thiếu queue_on_teleport", amber, 4)
+        end
+    else
+        syncAutoLoad()
+        setNotice(type(clearQ) == "function" and "Đã tắt auto load" or "Đã tắt cho lần chạy sau", muted, 3)
+    end
+end)
 bind(autoButton.Activated, function()
     Settings.collect = not Settings.collect
     paintAuto(Settings.collect)
@@ -404,10 +492,11 @@ bind(autoButton.Activated, function()
     refresh()
 end)
 
-local stopFn
+local stopFn, hopConn
 local function shutdown(clearCache)
     if not alive then return end
     alive = false
+    if hopConn then hopConn:Disconnect() hopConn = nil end
     if env.FruitRadarStop == stopFn then env.FruitRadarStop = nil end
     if clearCache then
         player:SetAttribute("RadarObservedAt", nil)
@@ -422,43 +511,153 @@ local function shutdown(clearCache)
 end
 stopFn = function() shutdown(false) end
 env.FruitRadarStop = stopFn
-local reloading = false
-bind(reload.Activated, function()
-    if reloading or not alive then return end
-    reloading = true
-    reload.Text = "…"
-    status.Text = "Đang cập nhật script..."
-    status.TextColor3 = amber
+local function httpGet(u, apiMode)
+    local req = request or http_request or (syn and syn.request) or (http and http.request)
+    local function viaReq()
+        if type(req) ~= "function" then return nil, 0 end
+        local ok, r = pcall(req, {Url = u, Method = "GET"})
+        if ok and type(r) == "table" then return r.Body, tonumber(r.StatusCode) or 0 end
+        return nil, 0
+    end
+    local function viaGame()
+        local ok, res = pcall(function() return game:HttpGet(u) end)
+        if ok and type(res) == "string" and #res > 0 then return res, 200 end
+        return nil, 0
+    end
+    if apiMode then
+        local b, c = viaReq()
+        if c > 0 or (type(b) == "string" and #b > 0) then return b, c end
+        return viaGame()
+    end
+    local b, c = viaGame()
+    if type(b) == "string" and #b > 0 then return b, c end
+    b, c = viaReq()
+    if c == 200 and type(b) == "string" and #b > 0 then return b, c end
+    return nil, c
+end
+local HOPS_FILE = "radar_hops.txt"
+local function loadVisited()
+    local m, now = {[game.JobId] = os.time()}, os.time()
+    if type(readfile) == "function" then
+        local ok, raw = pcall(readfile, HOPS_FILE)
+        if ok and type(raw) == "string" then
+            for line in raw:gmatch("[^\r\n]+") do
+                local id, ts = line:match("^([^=]+)=(%d+)$")
+                if id and ts and now - tonumber(ts) < 600 then m[id] = tonumber(ts) end
+            end
+        end
+    end
+    return m
+end
+local function saveVisited(m, id)
+    if type(writefile) ~= "function" then return end
+    m[id] = os.time()
+    local out = {}
+    for k, v in pairs(m) do out[#out + 1] = k .. "=" .. tostring(v) end
+    pcall(writefile, HOPS_FILE, table.concat(out, "\n"))
+end
+local function startHop(sortOrder)
+    if hopping or reloading or not alive then return end
+    hopping = true
+    local activeBtn = sortOrder == "Asc" and lowBtn or hopBtn
+    local origTxt = activeBtn.Text
+    activeBtn.Text = "Đang tìm..."
+    setNotice("Đang lấy danh sách server...", amber, 15)
     task.spawn(function()
-        local function fetch(u)
-            local ok, res = pcall(function() return game:HttpGet(u) end)
-            if ok and type(res) == "string" and #res > 0 then return res end
-            local req = request or http_request
-            if type(req) == "function" then
-                local rOk, r = pcall(req, {Url = u, Method = "GET"})
-                if rOk and type(r) == "table" and tonumber(r.StatusCode) == 200 and type(r.Body) == "string" and #r.Body > 0 then
-                    return r.Body
+        local function finish(msg, col)
+            if hopConn then hopConn:Disconnect() hopConn = nil end
+            hopping = false
+            activeBtn.Text = origTxt
+            if msg and alive then setNotice(msg, col or amber, 4) end
+        end
+        local u = string.format("https://games.roblox.com/v1/games/%s/servers/Public?sortOrder=%s&limit=100&excludeFullGames=true", tostring(game.PlaceId), sortOrder)
+        local body, code = httpGet(u, true)
+        if not alive then return finish() end
+        if code == 429 then return finish("Roblox giới hạn (429), chờ vài giây", amber) end
+        if type(body) ~= "string" or #body == 0 then return finish("Lỗi lấy DS server (" .. tostring(code) .. ")", amber) end
+        local okD, data = pcall(Http.JSONDecode, Http, body)
+        if not okD or type(data) ~= "table" or type(data.data) ~= "table" then
+            return finish("Dữ liệu server không hợp lệ", amber)
+        end
+        local visited = loadVisited()
+        local fresh, fallback = {}, {}
+        for _, s in ipairs(data.data) do
+            if type(s) == "table" and type(s.id) == "string" and s.id ~= game.JobId then
+                local pl, mx = tonumber(s.playing) or 0, tonumber(s.maxPlayers) or 0
+                if pl > 0 and pl < mx then
+                    fallback[#fallback + 1] = s
+                    if not visited[s.id] then fresh[#fresh + 1] = s end
                 end
             end
-            return nil
         end
+        local picks = #fresh > 0 and fresh or fallback
+        if #picks == 0 then return finish("Không còn server trống phù hợp", amber) end
+        if sortOrder == "Asc" then
+            table.sort(picks, function(a, b)
+                local pa, pb = tonumber(a.playing) or 0, tonumber(b.playing) or 0
+                if pa ~= pb then return pa < pb end
+                return (tonumber(a.ping) or 9999) < (tonumber(b.ping) or 9999)
+            end)
+        else
+            for i = #picks, 2, -1 do
+                local j = math.random(1, i)
+                picks[i], picks[j] = picks[j], picks[i]
+            end
+        end
+        local failReason
+        hopConn = Teleport.TeleportInitFailed:Connect(function(p, result, msg)
+            if p == player then failReason = (result and result.Name) or tostring(msg or "Failed") end
+        end)
+        local tries = math.min(5, #picks)
+        if Settings.autoLoad then syncAutoLoad() end
+        for i = 1, tries do
+            if not alive then return finish() end
+            local s = picks[i]
+            failReason = nil
+            activeBtn.Text = string.format("Vào %d/%d...", i, tries)
+            setNotice(string.format("Đang sang server (%d/%d người)...", s.playing, s.maxPlayers), mint, 10)
+            saveVisited(visited, s.id)
+            local okT, errT = pcall(Teleport.TeleportToPlaceInstance, Teleport, game.PlaceId, s.id, player)
+            if not okT then
+                failReason = tostring(errT)
+            else
+                local untilT = time() + 4.5
+                while alive and time() < untilT and not failReason do task.wait(0.15) end
+            end
+            if not alive then return finish() end
+            if not failReason then
+                return finish("Đang chuyển server...", mint)
+            end
+            task.wait(0.35)
+        end
+        finish("Không vào được server (" .. tostring(failReason or "Full") .. ")", amber)
+    end)
+end
+bind(hopBtn.Activated, function() startHop("Desc") end)
+bind(lowBtn.Activated, function() startHop("Asc") end)
+bind(reload.Activated, function()
+    if reloading or hopping or not alive then return end
+    reloading = true
+    reload.Text = "…"
+    setNotice("Đang cập nhật script...", amber, 15)
+    task.spawn(function()
         local url = SCRIPT_URL .. "?t=" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
-        local api = fetch("https://api.github.com/repos/Duyquoclite/upload/commits/main?_=" .. tostring(os.time()))
+        local api = httpGet("https://api.github.com/repos/Duyquoclite/upload/commits/main?_=" .. tostring(os.time()), false)
         local sha = api and api:match('"sha"%s*:%s*"([0-9a-f]+)"')
         if sha then
             url = "https://raw.githubusercontent.com/Duyquoclite/upload/" .. sha .. "/cc.lua"
         end
-        local src = fetch(url)
+        local src = httpGet(url, false)
         if not alive then return end
         if type(src) ~= "string" or #src == 0 then
             reloading, reload.Text = false, "↻"
-            status.Text, status.TextColor3 = "Lỗi tải bản mới", amber
+            setNotice("Lỗi tải bản mới", amber, 4)
             return
         end
         local fn, err = loadstring(src)
         if type(fn) ~= "function" then
             reloading, reload.Text = false, "↻"
-            status.Text, status.TextColor3 = "Lỗi biên dịch script", amber
+            setNotice("Lỗi biên dịch script", amber, 4)
             warn("Fruit Radar reload:", err)
             return
         end
@@ -467,36 +666,134 @@ bind(reload.Activated, function()
     end)
 end)
 bind(copyBtn.Activated, function()
+    local rs, lgt, ssv = game:GetService("ReplicatedStorage"), game:GetService("Lighting"), game:GetService("SoundService")
+    local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
+    local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("PlaceId=%s JobId=%s", tostring(game.PlaceId), tostring(game.JobId)),
-        string.format("DGT=%.2f time=%.2f Now=%.2f", workspace.DistributedGameTime, time(), workspace:GetServerTimeNow()),
+        string.format("v4.7 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
+        string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
+        string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
     }
-    local svcs = {workspace, game:GetService("ReplicatedStorage"), game:GetService("Lighting"), player}
-    for _, svc in ipairs(svcs) do
-        local okA, attrs = pcall(function() return svc:GetAttributes() end)
-        if okA and type(attrs) == "table" then
-            for k, v in pairs(attrs) do
-                out[#out+1] = string.format("ATTR %s.%s=%s", svc.Name, tostring(k), tostring(v))
+    local function push(t, lim, s) if #t < lim then t[#t + 1] = s end end
+    local kw = {"time","age","uptime","start","boot","born","creat","epoch","tick","clock","date","elaps","init","stamp","since","server","cycle","chest","moon","fist","chalice","timer","reset","spawn","durat"}
+    local ag = {"uptime","serverage","serveruptime","age","elapsed","servertime","boottime","borntime","starttime","createdat"}
+    local function hasL(l, list)
+        for i = 1, #list do if l:find(list[i], 1, true) then return true end end
+        return false
+    end
+    local function has(s, list) return hasL(s:lower(), list) end
+    local function isTs(v) return type(v) == "number" and v == v and v >= eNow - 2592000 and v <= eNow - 10 end
+    local stNet = {}
+    pcall(function()
+        local net = st:FindFirstChild("Network")
+        local si = net and net:FindFirstChild("ServerStatsItem")
+        if si then
+            for _, c in ipairs(si:GetChildren()) do
+                local okV, v = pcall(function() return c:GetValueString() end)
+                push(stNet, 20, c.Name .. "=" .. (okV and tostring(v) or "?"))
             end
         end
+    end)
+    if #stNet > 0 then out[#out + 1] = "STATS " .. table.concat(stNet, " | ") end
+    pcall(function()
+        local ls = game:GetService("LogService"):GetLogHistory()
+        out[#out + 1] = "LOGS count=" .. tostring(#ls)
+        for i = 1, math.min(5, #ls) do
+            local e = ls[i]
+            out[#out + 1] = string.format("LOG[%d] ts=%.2f %s", i, tonumber(e.timestamp) or 0, tostring(e.message):gsub("[\r\n]+", " "):sub(1, 64))
+        end
+    end)
+    local function listNames(inst, lim)
+        local r = {}
+        if inst then
+            for _, c in ipairs(inst:GetChildren()) do
+                if #r >= lim then break end
+                r[#r + 1] = c.Name .. "(" .. c.ClassName:sub(1, 3) .. ")"
+            end
+        end
+        return r
     end
-    for _, svc in ipairs({workspace, game:GetService("ReplicatedStorage"), game:GetService("Lighting")}) do
-        for _, d in ipairs(svc:GetDescendants()) do
-            if #out >= 80 then break end
-            if d:IsA("NumberValue") or d:IsA("IntValue") or d:IsA("StringValue") or d:IsA("BoolValue") then
-                local n = d.Name:lower()
-                if n:find("time") or n:find("age") or n:find("uptime") or n:find("start") or n:find("server") or n:find("chest") or n:find("moon") or n:find("fist") or n:find("chalice") then
-                    out[#out+1] = string.format("VAL %s=%s", d:GetFullName(), tostring(d.Value))
+    out[#out + 1] = "RS " .. table.concat(listNames(rs, 30), ",")
+    out[#out + 1] = "REM " .. table.concat(listNames(rs:FindFirstChild("Remotes"), 25), ",")
+    out[#out + 1] = "WO " .. table.concat(listNames(workspace:FindFirstChild("_WorldOrigin"), 25), ",")
+    local tsHits, kwHits, gcHits = {}, {}, {}
+    local function checkKV(tag, k, v)
+        if isTs(v) then
+            push(tsHits, 40, string.format("TS %s.%s=%.2f ago=%.0fs", tag, k, v, eNow - v))
+        elseif has(k, kw) then
+            push(kwHits, 50, string.format("%s.%s=%s", tag, k, tostring(v):sub(1, 48)))
+        end
+    end
+    local function scanInst(d)
+        if d == gui or d:IsDescendantOf(gui) then return end
+        local okA, attrs = pcall(function() return d:GetAttributes() end)
+        if okA and type(attrs) == "table" then
+            local fn
+            for k, v in pairs(attrs) do
+                local ks = tostring(k)
+                if isTs(v) or has(ks, kw) then
+                    fn = fn or d:GetFullName()
+                    checkKV("A:" .. fn, ks, v)
                 end
             end
         end
+        if d:IsA("NumberValue") or d:IsA("IntValue") or d:IsA("DoubleConstrainedValue") or d:IsA("IntConstrainedValue") or d:IsA("StringValue") or d:IsA("BoolValue") then
+            local v, nm = d.Value, d.Name
+            if isTs(v) or has(nm, kw) then checkKV("V:" .. d:GetFullName(), nm, v) end
+        end
+    end
+    for _, svc in ipairs({workspace, rs, lgt, rf, ssv, player, playerGui}) do
+        scanInst(svc)
+        pcall(function()
+            local ds = svc:GetDescendants()
+            for i = 1, math.min(#ds, 12000) do scanInst(ds[i]) end
+        end)
+    end
+    local function scanTbl(tag, t)
+        if type(t) ~= "table" then return end
+        local ok, _ = pcall(function()
+            for k, v in pairs(t) do
+                if #gcHits >= 40 then break end
+                if type(k) == "string" and type(v) == "number" and v == v then
+                    local kl = k:lower()
+                    if isTs(v) and hasL(kl, kw) then
+                        push(gcHits, 40, string.format("GC %s.%s=%.2f ago=%.0fs", tag, k, v, eNow - v))
+                    elseif v >= 3600 and v <= 2592000 and hasL(kl, ag) then
+                        push(gcHits, 40, string.format("GC %s.%s=%.2f", tag, k, v))
+                    end
+                end
+            end
+        end)
+    end
+    if type(getrenv) == "function" then
+        pcall(function()
+            local re = getrenv()
+            scanTbl("_G", re._G)
+            scanTbl("shared", re.shared)
+        end)
+    end
+    if type(getgc) == "function" then
+        pcall(function()
+            local list, seenT = getgc(true), 0
+            for i = 1, #list do
+                local o = list[i]
+                if type(o) == "table" then
+                    seenT = seenT + 1
+                    if seenT > 15000 or #gcHits >= 40 then break end
+                    scanTbl("T" .. seenT, o)
+                end
+            end
+        end)
+    end
+    for _, blk in ipairs({tsHits, kwHits, gcHits}) do
+        for i = 1, #blk do out[#out + 1] = blk[i] end
     end
     local txt = table.concat(out, "\n")
     local cp = setclipboard or toclipboard or (Clipboard and Clipboard.set)
     if type(cp) == "function" then pcall(cp, txt) end
     if type(writefile) == "function" then pcall(writefile, "radar_debug.txt", txt) end
-    status.Text = "Đã copy log (" .. #out .. " dòng)!"
-    status.TextColor3 = mint
+    setNotice(string.format("Copy %d dòng (ts=%d kw=%d gc=%d)", #out, #tsHits, #kwHits, #gcHits), mint, 5)
 end)
 bind(close.Activated, function()
     shutdown(true)
@@ -504,6 +801,8 @@ end)
 bind(gui.Destroying, stopFn)
 paintESP(Settings.esp)
 paintAuto(Settings.collect)
+paintAutoLoad(Settings.autoLoad)
+syncAutoLoad(true)
 local nextClock = 0
 while alive and gui.Parent == playerGui do
     if time() >= nextClock then
