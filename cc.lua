@@ -86,7 +86,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.32", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.33", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -659,7 +659,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.32"
+    title.Text = "RADAR v4.33"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1044,7 +1044,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.32 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.33 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1425,8 +1425,8 @@ local dashUntil, dashCd, dashDir = 0, 0, Vector3.zero
 local function triggerDash(hum, root)
     local now = time()
     if now < dashCd then return end
-    dashCd = now + 0.25
-    dashUntil = now + 0.16
+    dashCd = now + 0.24
+    dashUntil = now + 0.22
     local mv = hum.MoveDirection
     local lv = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
     dashDir = mv.Magnitude > 0.05 and mv.Unit or (lv.Magnitude > 0.05 and lv.Unit or Vector3.new(0, 0, -1))
@@ -1465,9 +1465,10 @@ bind(Run.Heartbeat, function(dt)
         if not hum.UseJumpPower then pcall(function() hum.UseJumpPower = true end) end
         if hum.JumpPower ~= jv then pcall(function() hum.JumpPower = jv end) end
     end
-    if root.Anchored or hum.PlatformStand or hum.Sit or hum.WalkSpeed <= 2 then return end
+    if root.Anchored or hum.Sit then return end
     local dtc = math.min(dt, 0.05)
-    if Settings.speedMode > 0 then
+    local charging = hum.PlatformStand or (hum.WalkSpeed <= 2 and time() >= dashUntil)
+    if Settings.speedMode > 0 and not charging then
         local ws = Settings.speedMode == 1 and 75 or 90
         local extra = Settings.speedMode == 1 and 65 or 125
         if hum.WalkSpeed ~= ws then pcall(function() hum.WalkSpeed = ws end) end
@@ -1475,7 +1476,7 @@ bind(Run.Heartbeat, function(dt)
             root.CFrame = root.CFrame + hum.MoveDirection * (extra * dtc)
         end
     end
-    if Settings.fastDash then
+    if Settings.fastDash and not hum.PlatformStand then
         local hv = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
         if hv.Magnitude > 44 and time() >= dashCd then
             triggerDash(hum, root)
@@ -1484,19 +1485,22 @@ bind(Run.Heartbeat, function(dt)
             if ch:IsA("BodyVelocity") then
                 local v = ch.Velocity
                 local h = Vector3.new(v.X, 0, v.Z)
-                if h.Magnitude > 20 then
-                    ch.Velocity = h.Unit * 240 + Vector3.new(0, v.Y, 0)
+                if h.Magnitude > 10 then
+                    ch.Velocity = h.Unit * 210 + Vector3.new(0, v.Y, 0)
                 end
             elseif ch:IsA("LinearVelocity") then
                 local v = ch.VectorVelocity
                 local h = Vector3.new(v.X, 0, v.Z)
-                if h.Magnitude > 20 then
-                    ch.VectorVelocity = h.Unit * 240 + Vector3.new(0, v.Y, 0)
+                if h.Magnitude > 10 then
+                    ch.VectorVelocity = h.Unit * 210 + Vector3.new(0, v.Y, 0)
                 end
             end
         end
         if time() < dashUntil and dashDir.Magnitude > 0.05 then
-            root.CFrame = root.CFrame + dashDir * (240 * dtc)
+            root.CFrame = root.CFrame + dashDir * (210 * dtc)
+            local av = root.AssemblyLinearVelocity
+            local carry = Settings.speedMode > 0 and 150 or 110
+            root.AssemblyLinearVelocity = dashDir * carry + Vector3.new(0, av.Y, 0)
         end
         local ch = player.Character
         if ch and ch:GetAttribute("DashCooldown") then ch:SetAttribute("DashCooldown", 0) end
