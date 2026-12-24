@@ -21,7 +21,7 @@ local Settings = {
     espFilter = "All",
     espHideSafe = false,
     pvpAim = false,
-    pvpCam = false,
+    pvpCam = 1,
     pvpRange = 1000,
     retryAfter = 12,
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.63", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.64", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -193,7 +193,7 @@ make("UIPadding", farmCard, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.
 local pvp = {}
 pvp.aimBtn, pvp.paintAim = toggle(pagePvp, "PvpAim", "Ghim kẻ địch", 0, 0, 194)
 pvp.rngBtn, pvp.paintRng = toggle(pagePvp, "PvpRng", "Tầm ghim", 0, 52, 194, 72)
-pvp.camBtn, pvp.paintCam = toggle(pagePvp, "PvpCam", "Khóa tâm (Cam)", 0, 104, 194)
+pvp.camBtn, pvp.paintCam = toggle(pagePvp, "PvpCam", "Khóa tâm", 0, 104, 194, 72)
 pvp.card = text(pagePvp, "PvpCard", "Ghim: TẮT\nTự bỏ: SafeZone • Đồng minh • NoPvP", 202, 0, 194, 148, 11, light)
 pvp.card.BackgroundTransparency = 0
 pvp.card.BackgroundColor3 = card
@@ -683,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.63"
+    title.Text = "RADAR v4.64"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -731,7 +731,7 @@ if type(readfile) == "function" then
         local v16 = raw:match("espsafe=([01])")
         local v17 = raw:match("kaura=([01])")
         local v18 = raw:match("pvpaim=([01])")
-        local v19 = raw:match("pvpcam2=([01])")
+        local v19 = raw:match("pvpcam3=([012])")
         local v20 = raw:match("pvprng=(%d+)")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
@@ -751,18 +751,18 @@ if type(readfile) == "function" then
         if v16 then Settings.espHideSafe = (v16 == "1") end
         if v17 then Settings.killAura = (v17 == "1") end
         if v18 then Settings.pvpAim = (v18 == "1") end
-        if v19 then Settings.pvpCam = (v19 == "1") end
+        if v19 then local n = tonumber(v19); if n and n >= 0 and n <= 2 then Settings.pvpCam = n end end
         if v20 then local n = tonumber(v20); if n and n >= 200 and n <= 1000 then Settings.pvpRange = n end end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvpcam2=%d\npvprng=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvpcam3=%d\npvprng=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
             Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.longRange and 1 or 0, Settings.attackTarget,
             Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.walkWater and 1 or 0,
             Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0, Settings.killAura and 1 or 0,
-            Settings.pvpAim and 1 or 0, Settings.pvpCam and 1 or 0, Settings.pvpRange))
+            Settings.pvpAim and 1 or 0, Settings.pvpCam, Settings.pvpRange))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -1080,7 +1080,7 @@ local function doCopy()
         if dp then ping = tonumber(dp:GetValue()) or 0 end
     end)
     local out = {
-        string.format("v4.63 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.64 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none"),
     }
     pcall(function()
@@ -1142,10 +1142,11 @@ local function drawEspOpts()
     paintEspFilter(true, fltNames[Settings.espFilter], Settings.espFilter == "Pvp" and coral or (Settings.espFilter == "Enemy" and amber or mint))
     paintSafeHide(Settings.espHideSafe)
 end
+local camNames = {[0] = "TẮT", [1] = "Khi chiêu", [2] = "Luôn"}
 pvp.draw = function()
     pvp.paintAim(Settings.pvpAim)
     pvp.paintRng(true, tostring(Settings.pvpRange) .. " m", mint)
-    pvp.paintCam(Settings.pvpCam)
+    pvp.paintCam(Settings.pvpCam > 0, camNames[Settings.pvpCam], Settings.pvpCam == 2 and amber or (Settings.pvpCam == 1 and mint or edge))
 end
 drawHopMode()
 drawFarmOpts()
@@ -1505,11 +1506,11 @@ pvp.aimPos = function(p, st)
     local pos = p.Position
     local vel = p.AssemblyLinearVelocity
     local hv = Vector3.new(vel.X, 0, vel.Z)
-    if hv.Magnitude >= 5 then
+    if hv.Magnitude >= 8 then
         local d = (st and st.myPos) and (pos - st.myPos).Magnitude or 200
-        local t = math.clamp((st and st.ping or 0.06) * 0.45, 0.02, 0.06)
+        local t = math.clamp((st and st.ping or 0.08) * 0.65, 0.03, 0.12)
         local lead = hv * t
-        local maxL = d < 100 and 2.5 or 5
+        local maxL = d < 80 and 5 or 11
         if lead.Magnitude > maxL then lead = lead.Unit * maxL end
         pos = pos + lead
     end
@@ -1536,14 +1537,19 @@ pvp.installHook = function()
         if t == "table" then return "Tbl" end
         return t:sub(1, 4)
     end
+    local spySkip = {
+        GetProfileBackgroundList = 1, DelayedRequestFunction = 1, OnGeppoAttempt = 1,
+        GetSetting = 1, OnAnalyticsUpdate = 1, ["RE/InputTelemetry"] = 1,
+        Location = 1, EquipEvent = 1, GetIsComingSoon = 1,
+    }
     local function pushSpy(n, p1n, args, argc, chg)
-        if n == "GetProfileBackgroundList" or n == "DelayedRequestFunction" then return end
+        if spySkip[n] or (n == "CommE" and args[1] == "Dodge") then return end
         local parts = {}
         for i = 1, math.min(argc, 4) do parts[#parts + 1] = fmtArg(args[i]) end
         local lbl = (n ~= "" and n or (p1n .. ".Anon"))
         local line = string.format("%s(%s)%s", lbl:sub(1, 20), table.concat(parts, ","), chg and "*" or "")
         pvp.lastCall = line
-        if #pvp.spy >= 16 then table.remove(pvp.spy, 1) end
+        if #pvp.spy >= 20 then table.remove(pvp.spy, 1) end
         pvp.spy[#pvp.spy + 1] = "PVP_SPY " .. line
     end
     env.PvpIdxV3 = function(self, k, oldIdx)
@@ -1661,6 +1667,7 @@ pvp.installHook = function()
                         end)
                         pcall(pushSpy, n, p1 and p1.Name or "?", args, argc, okP and changed)
                         if okP and changed then
+                            st.castUntil = time() + 0.25
                             return oldNc(self, table.unpack(args, 1, argc))
                         end
                     elseif not n:match("Anim") and not n:match("Sound") and not n:match("Move") then
@@ -1710,18 +1717,22 @@ bind(pvp.rngBtn.Activated, function()
     setNotice("Tầm ghim: <= " .. tostring(Settings.pvpRange) .. " m", mint, 3)
 end)
 bind(pvp.camBtn.Activated, function()
-    Settings.pvpCam = not Settings.pvpCam
+    Settings.pvpCam = (Settings.pvpCam + 1) % 3
     pvp.draw()
     saveCfg()
-    setNotice(Settings.pvpCam and "Đã bật Khóa tâm (Cam)" or "Đã tắt Khóa tâm (Cam)", Settings.pvpCam and mint or muted, 3)
+    setNotice("Khóa tâm: " .. camNames[Settings.pvpCam], Settings.pvpCam > 0 and mint or muted, 3)
 end)
 pcall(function() Run:UnbindFromRenderStep("__RdrCam") end)
 Run:BindToRenderStep("__RdrCam", Enum.RenderPriority.Camera.Value + 1, function()
-    if not alive or not Settings.pvpAim or not Settings.pvpCam then return end
+    if not alive or not Settings.pvpAim or Settings.pvpCam == 0 then return end
     local p = pvp.state.part
     if not p or not p.Parent then return end
+    if Settings.pvpCam == 1 then
+        local h = pvp.state.holdVal
+        if not ((h and h.Value) or (pvp.state.castUntil and time() < pvp.state.castUntil)) then return end
+    end
     local cam = workspace.CurrentCamera
-    if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, p.Position) end
+    if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, pvp.aimPos(p, pvp.state)) end
 end)
 bind(gui.Destroying, function()
     pcall(function() Run:UnbindFromRenderStep("__RdrCam") end)
@@ -1791,7 +1802,9 @@ bind(Run.Heartbeat, function()
     pvp.state.part = bestP
     local tl = pvp.state.char and pvp.state.char:FindFirstChildOfClass("Tool")
     local mpv = tl and tl:FindFirstChild("MousePos")
+    local hv = tl and tl:FindFirstChild("Holding")
     pvp.state.mpVal = (mpv and mpv:IsA("Vector3Value")) and mpv or nil
+    pvp.state.holdVal = (hv and hv:IsA("BoolValue")) and hv or nil
     if bestP and bestPlr then
         if pvp.state.mpVal then pvp.state.mpVal.Value = pvp.aimPos(bestP, pvp.state) end
         if pvp.tag.Adornee ~= bestP then pvp.tag.Adornee = bestP end
@@ -1801,7 +1814,7 @@ bind(Run.Heartbeat, function()
             local hm = bestPlr.Character:FindFirstChildOfClass("Humanoid")
             pvp.card.Text = string.format("Đang ghim: %s (%dm)\nHP: %d/%d • Cam: %s\n%s",
                 bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0,
-                Settings.pvpCam and "BẬT" or "TẮT", pvp.lastCall ~= "" and pvp.lastCall or ("Hook: " .. (pvp.hookOk and "OK" or "Thiếu")))
+                camNames[Settings.pvpCam], pvp.lastCall ~= "" and pvp.lastCall or ("Hook: " .. (pvp.hookOk and "OK" or "Thiếu")))
             pvp.card.TextColor3 = mint
         end
     else
