@@ -86,7 +86,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.35", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.36", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -659,7 +659,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.35"
+    title.Text = "RADAR v4.36"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1044,7 +1044,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.35 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.36 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1378,15 +1378,38 @@ bind(targetBtn.Activated, function()
     saveCfg()
     setNotice("Mục tiêu: " .. (Settings.attackTarget == "All" and "Quái + Người" or "Chỉ Quái"), mint, 3)
 end)
-local wsLock = false
-local function applySpeed(hum)
-    if not hum or wsLock then return end
-    local spd = Settings.speedMode == 2 and 105 or (Settings.speedMode == 1 and 65 or 16)
+local wsLock, attrLock = false, false
+local function applySpeed(hum, char)
+    if wsLock then return end
+    local spd = Settings.speedMode == 2 and 135 or (Settings.speedMode == 1 and 85 or 16)
+    local mul = Settings.speedMode == 2 and 4 or (Settings.speedMode == 1 and 2.6 or 1)
+    if char and not attrLock and char:GetAttribute("SpeedMultiplier") ~= nil then
+        if char:GetAttribute("SpeedMultiplier") ~= mul then
+            attrLock = true
+            pcall(function() char:SetAttribute("SpeedMultiplier", mul) end)
+            attrLock = false
+        end
+    end
+    if not hum then return end
     if Settings.speedMode > 0 and hum.WalkSpeed <= 2 then return end
     if hum.WalkSpeed == spd then return end
     wsLock = true
     pcall(function() hum.WalkSpeed = spd end)
     wsLock = false
+end
+local function applyDashAttr(char)
+    if not char or attrLock then return end
+    local dl = Settings.fastDash and 140 or 50
+    attrLock = true
+    pcall(function()
+        if char:GetAttribute("DashLength") ~= nil and char:GetAttribute("DashLength") ~= dl then
+            char:SetAttribute("DashLength", dl)
+        end
+        if Settings.fastDash and char:GetAttribute("DashCooldown") ~= nil and char:GetAttribute("DashCooldown") ~= 0 then
+            char:SetAttribute("DashCooldown", 0)
+        end
+    end)
+    attrLock = false
 end
 local function applyJump(hum)
     if not hum then return end
@@ -1436,23 +1459,26 @@ local function hookChar(char)
         local root = char:WaitForChild("HumanoidRootPart", 5)
         if hum then
             if Settings.jumpMode > 0 then applyJump(hum) end
-            if Settings.speedMode > 0 then applySpeed(hum) end
+            if Settings.speedMode > 0 then applySpeed(hum, char) end
             table.insert(charConns, hum:GetPropertyChangedSignal("WalkSpeed"):Connect(function()
-                if alive and Settings.speedMode > 0 then applySpeed(hum) end
+                if alive and Settings.speedMode > 0 then applySpeed(hum, char) end
             end))
         end
+        if Settings.fastDash then applyDashAttr(char) end
+        table.insert(charConns, char:GetAttributeChangedSignal("SpeedMultiplier"):Connect(function()
+            if alive and Settings.speedMode > 0 then applySpeed(hum, char) end
+        end))
+        table.insert(charConns, char:GetAttributeChangedSignal("DashLength"):Connect(function()
+            if alive and Settings.fastDash then applyDashAttr(char) end
+        end))
         if root then
             table.insert(charConns, root.ChildAdded:Connect(function(ch)
                 if not alive then return end
                 task.defer(boostMover, ch)
-                if Settings.fastDash and char:GetAttribute("DashCooldown") then
-                    pcall(function() char:SetAttribute("DashCooldown", 0) end)
-                end
+                if Settings.fastDash then applyDashAttr(char) end
             end))
             table.insert(charConns, char:GetAttributeChangedSignal("DashCooldown"):Connect(function()
-                if alive and Settings.fastDash and char:GetAttribute("DashCooldown") ~= 0 then
-                    pcall(function() char:SetAttribute("DashCooldown", 0) end)
-                end
+                if alive and Settings.fastDash then applyDashAttr(char) end
             end))
             if Settings.fastDash then
                 for _, ch in ipairs(root:GetChildren()) do boostMover(ch) end
@@ -1471,7 +1497,7 @@ bind(speedBtn.Activated, function()
     drawMoveOpts()
     saveCfg()
     local hum = actor()
-    if hum then applySpeed(hum) end
+    applySpeed(hum, player.Character)
     setNotice("Tốc chạy: " .. spdNames[Settings.speedMode], mint, 3)
 end)
 bind(jumpBtn.Activated, function()
@@ -1492,6 +1518,7 @@ bind(dashBtn.Activated, function()
     Settings.fastDash = not Settings.fastDash
     drawMoveOpts()
     saveCfg()
+    applyDashAttr(player.Character)
     if Settings.fastDash then
         local _, root = actor()
         if root then
