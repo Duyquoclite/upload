@@ -16,7 +16,7 @@ local Settings = {
     infJump = false,
     fastDash = false,
     flyMode = 0,
-    espPlayers = false,
+    espPlayers = true,
     espFilter = "All",
     espHideSafe = false,
     retryAfter = 12,
@@ -85,7 +85,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.27", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.28", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -601,17 +601,17 @@ local function updatePlayerESP(myRoot)
                 if not e or e.hrp ~= hrp then
                     dropPlyEsp(plr)
                     local tag = make("BillboardGui", gui, {
-                        Name = "PlyESP", AlwaysOnTop = true, Size = offset(156, 24),
-                        Adornee = hrp, StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0), MaxDistance = 4500,
+                        Name = "PlyESP", AlwaysOnTop = true, Size = offset(176, 28),
+                        Adornee = hrp, StudsOffsetWorldSpace = Vector3.new(0, 3.4, 0),
                     })
-                    local l1 = text(tag, "L1", "", 0, 0, 156, 12, 9, col)
+                    local l1 = text(tag, "L1", "", 0, 0, 176, 14, 11, col)
                     l1.Font = Enum.Font.GothamBold
                     l1.TextXAlignment = Enum.TextXAlignment.Center
-                    l1.TextStrokeTransparency = 0.2
+                    l1.TextStrokeTransparency = 0.15
                     l1.TextStrokeColor3 = ink
-                    local l2 = text(tag, "L2", "", 0, 12, 156, 11, 8, light)
+                    local l2 = text(tag, "L2", "", 0, 14, 176, 13, 10, light)
                     l2.TextXAlignment = Enum.TextXAlignment.Center
-                    l2.TextStrokeTransparency = 0.25
+                    l2.TextStrokeTransparency = 0.2
                     l2.TextStrokeColor3 = ink
                     e = {tag = tag, l1 = l1, l2 = l2, hrp = hrp}
                     plyEsp[plr] = e
@@ -634,7 +634,7 @@ end
 
 local function refresh()
     local hum, root = actor()
-    updatePlayerESP(root)
+    pcall(updatePlayerESP, root)
     local count, nearest, closest, choice, best = 0, nil, math.huge, nil, math.huge
     local now = time()
     for item, entry in pairs(fruits) do
@@ -657,7 +657,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.27"
+    title.Text = "RADAR v4.28"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1040,7 +1040,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.27 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.28 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
