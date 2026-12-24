@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.59", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.60", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -683,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.59"
+    title.Text = "RADAR v4.60"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1077,7 +1077,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.59 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.60 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1157,6 +1157,21 @@ local function doCopy()
         end
     end)
     if #netRem > 0 then out[#out + 1] = "NET_REM " .. table.concat(netRem, ",") end
+    pcall(function()
+        local ch = player.Character
+        local tl = ch and ch:FindFirstChildOfClass("Tool")
+        if tl then
+            local tlList = {}
+            for _, d in ipairs(tl:GetDescendants()) do
+                if #tlList >= 25 then break end
+                tlList[#tlList + 1] = d.ClassName .. ":" .. d.Name
+            end
+            out[#out + 1] = "TOOL " .. tl.Name .. " [" .. table.concat(tlList, ",") .. "]"
+        end
+        local mods = rs:FindFirstChild("Modules")
+        local netF = mods and mods:FindFirstChild("Net")
+        if netF then out[#out + 1] = "MOD_NET " .. table.concat(listNames(netF, 35), ",") end
+    end)
     local tsHits, kwHits, gcHits = {}, {}, {}
     local function checkKV(tag, k, v)
         if isTs(v) then
@@ -1637,11 +1652,12 @@ env.PvpMouseV3 = pvp.mouse
 pvp.aimPos = function(p, st)
     local pos = p.Position
     local vel = p.AssemblyLinearVelocity
-    if vel.Magnitude >= 4 then
+    local hv = Vector3.new(vel.X, 0, vel.Z)
+    if hv.Magnitude >= 5 then
         local d = (st and st.myPos) and (pos - st.myPos).Magnitude or 200
-        local t = math.clamp((st and st.ping or 0.06) * 0.75, 0.03, 0.11)
-        local lead = Vector3.new(vel.X, vel.Y * 0.25, vel.Z) * t
-        local maxL = d < 80 and 4 or 9
+        local t = math.clamp((st and st.ping or 0.06) * 0.45, 0.02, 0.06)
+        local lead = hv * t
+        local maxL = d < 100 and 2.5 or 5
         if lead.Magnitude > maxL then lead = lead.Unit * maxL end
         pos = pos + lead
     end
@@ -1668,12 +1684,14 @@ pvp.installHook = function()
         if t == "table" then return "Tbl" end
         return t:sub(1, 4)
     end
-    local function pushSpy(n, args, argc, chg)
+    local function pushSpy(n, p1n, args, argc, chg)
+        if n == "GetProfileBackgroundList" or n == "DelayedRequestFunction" then return end
         local parts = {}
         for i = 1, math.min(argc, 4) do parts[#parts + 1] = fmtArg(args[i]) end
-        local line = string.format("%s(%s)%s", n:sub(1, 18), table.concat(parts, ","), chg and "*" or "")
+        local lbl = (n ~= "" and n or (p1n .. ".Anon"))
+        local line = string.format("%s(%s)%s", lbl:sub(1, 20), table.concat(parts, ","), chg and "*" or "")
         pvp.lastCall = line
-        if #pvp.spy >= 12 then table.remove(pvp.spy, 1) end
+        if #pvp.spy >= 16 then table.remove(pvp.spy, 1) end
         pvp.spy[#pvp.spy + 1] = "PVP_SPY " .. line
     end
     env.PvpIdxV3 = function(self, k, oldIdx)
@@ -1778,7 +1796,7 @@ pvp.installHook = function()
                                 end
                             end
                         end)
-                        pcall(pushSpy, n, args, argc, okP and changed)
+                        pcall(pushSpy, n, p1 and p1.Name or "?", args, argc, okP and changed)
                         if okP and changed then
                             inNc = true
                             local okNc, r1, r2 = pcall(oldNc, self, table.unpack(args, 1, argc))
@@ -1786,7 +1804,7 @@ pvp.installHook = function()
                             if okNc then return r1, r2 end
                         end
                     elseif not n:match("Anim") and not n:match("Sound") and not n:match("Move") then
-                        pcall(pushSpy, n, args, argc, false)
+                        pcall(pushSpy, n, p1 and p1.Name or "?", args, argc, false)
                     end
                 end
             end
