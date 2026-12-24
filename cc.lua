@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.60", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.61", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -683,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.60"
+    title.Text = "RADAR v4.61"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1077,7 +1077,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.60 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.61 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1634,7 +1634,7 @@ if type(env.FruitRadarAimState) == "table" then
 end
 env.FruitRadarAimIdx = nil
 env.FruitRadarAimNc = nil
-pvp.state = {alive = true, on = Settings.pvpAim, part = nil, char = nil, myPos = nil, cam = nil, mouse = nil}
+pvp.state = {alive = true, on = Settings.pvpAim, part = nil, char = nil, myPos = nil, cam = nil, mouse = nil, mpVal = nil}
 env.PvpLockV3 = pvp.state
 pvp.spy = {}
 pvp.lastCall = ""
@@ -1668,10 +1668,10 @@ pvp.installHook = function()
     if not pvp.hookOk then return end
     local isCaller = type(checkcaller) == "function" and checkcaller or function() return false end
     local inIdx, inNc = false, false
-    local function patchVec(av, ap, dir, myPos, allowDir)
+    local function patchVec(av, ap, dir, myPos, allowDir, minD)
         if allowDir and math.abs(av.Magnitude - 1) < 0.05 and math.abs(av.Y) < 0.99 then
             return dir, true
-        elseif av.Magnitude > 18 and (not myPos or (av - myPos).Magnitude >= 18) then
+        elseif av.Magnitude > 10 and (minD <= 0 or not myPos or (av - myPos).Magnitude >= minD) then
             return ap, true
         end
         return av, false
@@ -1696,7 +1696,13 @@ pvp.installHook = function()
     end
     env.PvpIdxV3 = function(self, k, oldIdx)
         if inIdx then return oldIdx(self, k) end
-        if k == "Hit" or k == "Target" or k == "UnitRay" then
+        if k == "Value" then
+            local st = env.PvpLockV3
+            if st and st.alive and st.on and st.mpVal and self == st.mpVal then
+                local p = st.part
+                if p and p.Parent and not isCaller() then return pvp.aimPos(p, st) end
+            end
+        elseif k == "Hit" or k == "Target" or k == "UnitRay" then
             local st = env.PvpLockV3
             if st and st.alive and st.on then
                 local p = st.part
@@ -1764,14 +1770,20 @@ pvp.installHook = function()
                             local ap = pvp.aimPos(p, st)
                             local dir = myPos and (ap - myPos)
                             dir = (dir and dir.Magnitude > 0.05) and dir.Unit or Vector3.new(0, 0, -1)
+                            local vecN = 0
+                            for i = 1, argc do
+                                local t = typeof(args[i])
+                                if t == "Vector3" or t == "CFrame" then vecN = vecN + 1 end
+                            end
+                            local minD = (isTool and vecN <= 1) and 0 or (isTool and 4 or 18)
                             for i = 1, argc do
                                 local av = args[i]
                                 local tv = typeof(av)
                                 if tv == "Vector3" then
-                                    local nv, chg = patchVec(av, ap, dir, myPos, isTool)
+                                    local nv, chg = patchVec(av, ap, dir, myPos, isTool, minD)
                                     if chg then args[i] = nv; changed = true end
                                 elseif tv == "CFrame" then
-                                    if not myPos or (av.Position - myPos).Magnitude >= 18 then
+                                    if minD <= 0 or not myPos or (av.Position - myPos).Magnitude >= minD then
                                         args[i] = CFrame.new(ap, ap + dir)
                                         changed = true
                                     end
@@ -1780,7 +1792,7 @@ pvp.installHook = function()
                                     for tk, tv2 in pairs(av) do
                                         local t2 = typeof(tv2)
                                         if t2 == "Vector3" then
-                                            local nv, chg = patchVec(tv2, ap, dir, myPos, isTool)
+                                            local nv, chg = patchVec(tv2, ap, dir, myPos, isTool, 18)
                                             if chg then
                                                 if not nt then nt = {}; for k0, v0 in pairs(av) do nt[k0] = v0 end end
                                                 nt[tk] = nv; tc = true
@@ -1929,7 +1941,11 @@ bind(Run.Heartbeat, function()
         end
     end
     pvp.state.part = bestP
+    local tl = pvp.state.char and pvp.state.char:FindFirstChildOfClass("Tool")
+    local mpv = tl and tl:FindFirstChild("MousePos")
+    pvp.state.mpVal = (mpv and mpv:IsA("Vector3Value")) and mpv or nil
     if bestP and bestPlr then
+        if pvp.state.mpVal then pvp.state.mpVal.Value = pvp.aimPos(bestP, pvp.state) end
         if pvp.tag.Adornee ~= bestP then pvp.tag.Adornee = bestP end
         if not pvp.tag.Enabled then pvp.tag.Enabled = true end
         if now >= pvp.nextUi then
