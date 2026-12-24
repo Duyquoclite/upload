@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.79", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.80", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -859,7 +859,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.79"
+    title.Text = "RADAR v4.80"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1016,8 +1016,10 @@ local function shutdown(clearCache)
         player:SetAttribute("RadarObservedAt", nil)
         player:SetAttribute("RadarObservedJob", nil)
     end
-    for _, watch in pairs(watchers) do watch:Disconnect() end
-    for _, connection in ipairs(connections) do connection:Disconnect() end
+    for _, watch in pairs(watchers) do
+        if typeof(watch) == "RBXScriptConnection" then pcall(watch.Disconnect, watch) end
+    end
+    for _, connection in ipairs(connections) do pcall(connection.Disconnect, connection) end
     for _, entry in pairs(fruits) do forgetLabel(entry) end
     for plr in pairs(plyEsp) do dropPlyEsp(plr) end
     local mp = workspace:FindFirstChild("Map")
@@ -1244,7 +1246,7 @@ local function doReload()
             warn("Fruit Radar reload:", err)
             return
         end
-        shutdown(true)
+        pcall(shutdown, true)
         task.spawn(fn)
     end)
 end
@@ -1259,7 +1261,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.79 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.80 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
