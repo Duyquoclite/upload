@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.42", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.43", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -678,7 +678,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.42"
+    title.Text = "RADAR v4.43"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1070,7 +1070,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.42 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.43 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1610,10 +1610,14 @@ env.FruitRadarAimState = pvp.state
 pvp.state.alive = true
 pvp.state.on = Settings.pvpAim
 pvp.state.part = nil
-pvp.hl = make("Highlight", gui, {
-    Name = "PvpLockHL", FillColor = coral, OutlineColor = Color3.new(1, 1, 1),
-    FillTransparency = 0.72, OutlineTransparency = 0.15, Enabled = false,
+pvp.tag = make("BillboardGui", gui, {
+    Name = "PvpLockTag", Size = offset(72, 20), StudsOffset = Vector3.new(0, 3.6, 0),
+    AlwaysOnTop = true, Enabled = false,
 })
+pvp.tagTxt = text(pvp.tag, "Lbl", "[GHIM]", 0, 0, 72, 20, 11, coral)
+pvp.tagTxt.Font = Enum.Font.GothamBold
+pvp.tagTxt.TextXAlignment = Enum.TextXAlignment.Center
+pvp.tagTxt.TextStrokeTransparency = 0.25
 pvp.hookOk = type(hookmetamethod) == "function" and type(getnamecallmethod) == "function"
 pvp.installHook = function()
     if not pvp.hookOk or env.FruitRadarAimHooked then return end
@@ -1631,8 +1635,10 @@ pvp.installHook = function()
         if typeof(self) == "Instance" then
             local cn = self.ClassName
             if cn == "RemoteEvent" or cn == "RemoteFunction" then
-                local n = self.Name
-                if n ~= "CommF_" and n ~= "__ServerBrowser" and n ~= "RE/RegisterHit" and n ~= "RE/RegisterAttack" and not n:match("Teleport") then
+                local ch = player.Character
+                local p1 = self.Parent
+                local p2 = p1 and p1.Parent
+                if ch and (p1 == ch or p2 == ch) then
                     local argc = select("#", ...)
                     local args = {...}
                     local changed = false
@@ -1658,7 +1664,7 @@ bind(pvp.aimBtn.Activated, function()
     Settings.pvpAim = not Settings.pvpAim
     if Settings.pvpAim then pvp.installHook() end
     pvp.state.on = Settings.pvpAim
-    if not Settings.pvpAim then pvp.state.part = nil; pvp.hl.Adornee = nil; pvp.hl.Enabled = false end
+    if not Settings.pvpAim then pvp.state.part = nil; pvp.tag.Adornee = nil; pvp.tag.Enabled = false end
     pvp.draw()
     saveCfg()
     setNotice(Settings.pvpAim and "Đã bật Ghim kẻ địch" or "Đã tắt Ghim kẻ địch", Settings.pvpAim and mint or muted, 3)
@@ -1679,7 +1685,8 @@ bind(gui.Destroying, function()
     pvp.state.alive = false
     pvp.state.on = false
     pvp.state.part = nil
-    pvp.hl.Enabled = false
+    pvp.tag.Adornee = nil
+    pvp.tag.Enabled = false
 end)
 task.spawn(function()
     while alive do
@@ -1688,7 +1695,8 @@ task.spawn(function()
         pvp.state.on = Settings.pvpAim
         if not Settings.pvpAim then
             pvp.state.part = nil
-            pvp.hl.Enabled = false
+            pvp.tag.Adornee = nil
+            pvp.tag.Enabled = false
             pvp.card.Text = string.format("Ghim: TẮT\nHook: %s\nChiêu dùng bừa sẽ tự khóa kẻ địch gần nhất.", pvp.hookOk and "OK" or "Thiếu hookmetamethod")
             pvp.card.TextColor3 = muted
         else
@@ -1726,13 +1734,15 @@ task.spawn(function()
             end
             pvp.state.part = bestP
             if bestP and bestPlr then
-                pcall(function() pvp.hl.Adornee = bestPlr.Character; pvp.hl.Enabled = true end)
+                pvp.tag.Adornee = bestP
+                pvp.tag.Enabled = true
                 local hm = bestPlr.Character:FindFirstChildOfClass("Humanoid")
                 pvp.card.Text = string.format("Đang ghim: %s\nKhoảng cách: %d m\nHP: %d/%d • Hook: %s",
                     bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0, pvp.hookOk and "OK" or "Thiếu")
                 pvp.card.TextColor3 = mint
             else
-                pcall(function() pvp.hl.Enabled = false; pvp.hl.Adornee = nil end)
+                pvp.tag.Enabled = false
+                pvp.tag.Adornee = nil
                 pvp.card.Text = string.format("Ghim: BẬT (chưa thấy địch <= %d st)\nHook: %s", Settings.pvpRange, pvp.hookOk and "OK" or "Thiếu")
                 pvp.card.TextColor3 = amber
             end
