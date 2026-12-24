@@ -85,7 +85,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.26", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.27", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -585,7 +585,7 @@ local function updatePlayerESP(myRoot)
             if not pvpOff and not inSafe and not sameMarine then pvpOn = pvpOn + 1 end
             local pheTag = isMarine and "HQ" or (isPirate and "HT" or "?")
             local stateTag = sameMarine and "Đồng minh" or (inCombat and "ĐangPvP" or (inSafe and "SafeZone" or (pvpOff and "PvP TẮT" or "PvP BẬT")))
-            local col = inCombat and rgb(255, 65, 165) or (sameMarine and sky or ((not pvpOff and not inSafe) and coral or (sameTeam and sky or amber)))
+            local col = inCombat and rgb(255, 65, 165) or (sameMarine and sky or (pvpOff and mint or (inSafe and amber or coral)))
             rows[#rows + 1] = {
                 d = dist or 999999,
                 txt = string.format("%s [%s|%s] %d%% %s %s", plr.Name:sub(1, 9), pheTag,
@@ -657,7 +657,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.26"
+    title.Text = "RADAR v4.27"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1040,7 +1040,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.26 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.27 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
