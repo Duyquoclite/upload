@@ -86,7 +86,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.36", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.37", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -659,7 +659,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.36"
+    title.Text = "RADAR v4.37"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1044,7 +1044,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.36 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.37 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1420,7 +1420,7 @@ local function applyJump(hum)
     end)
 end
 local function boostMover(ch)
-    if not Settings.fastDash or not ch then return end
+    if not Settings.fastDash or not ch or ch.Name == "__RdrSpd" then return end
     local function clampVec(v)
         local h = Vector3.new(v.X, 0, v.Z)
         if h.Magnitude > 10 and math.abs(h.Magnitude - 175) > 2 then
@@ -1491,13 +1491,20 @@ bind(player.CharacterAdded, hookChar)
 bind(gui.Destroying, function()
     for _, c in ipairs(charConns) do pcall(function() c:Disconnect() end) end
     charConns = {}
+    local _, root = actor()
+    local bv = root and root:FindFirstChild("__RdrSpd")
+    if bv then pcall(function() bv:Destroy() end) end
 end)
 bind(speedBtn.Activated, function()
     Settings.speedMode = (Settings.speedMode + 1) % 3
     drawMoveOpts()
     saveCfg()
-    local hum = actor()
+    local hum, root = actor()
     applySpeed(hum, player.Character)
+    if Settings.speedMode == 0 and root then
+        local bv = root:FindFirstChild("__RdrSpd")
+        if bv then pcall(function() bv:Destroy() end) end
+    end
     setNotice("Tốc chạy: " .. spdNames[Settings.speedMode], mint, 3)
 end)
 bind(jumpBtn.Activated, function()
@@ -1548,14 +1555,44 @@ bind(Input.JumpRequest, function()
     root.AssemblyLinearVelocity = Vector3.new(v.X, math.max(v.Y, jv), v.Z)
 end)
 bind(Run.Heartbeat, function()
-    if not alive or not Settings.walkWater then return end
-    local _, root = actor()
-    if not root then return end
-    local mp = workspace:FindFirstChild("Map")
-    local wb = mp and mp:FindFirstChild("WaterBase-Plane")
-    if wb and wb:IsA("BasePart") then
-        local can = root.Position.Y > wb.Position.Y - 2
-        if wb.CanCollide ~= can then wb.CanCollide = can end
+    if not alive then return end
+    if Settings.speedMode == 0 and not Settings.walkWater then return end
+    local hum, root = actor()
+    if not hum or not root then return end
+    if Settings.walkWater then
+        local mp = workspace:FindFirstChild("Map")
+        local wb = mp and mp:FindFirstChild("WaterBase-Plane")
+        if wb and wb:IsA("BasePart") then
+            local can = root.Position.Y > wb.Position.Y - 2
+            if wb.CanCollide ~= can then wb.CanCollide = can end
+        end
+    end
+    if Settings.speedMode > 0 then
+        local bv = root:FindFirstChild("__RdrSpd")
+        if not bv then
+            bv = Instance.new("BodyVelocity")
+            bv.Name = "__RdrSpd"
+            bv.P = 12500
+            bv.MaxForce = Vector3.zero
+            bv.Parent = root
+        end
+        local busy = root.Anchored or hum.PlatformStand or hum.Sit or hum.WalkSpeed <= 2
+        if not busy then
+            for _, ch in ipairs(root:GetChildren()) do
+                if ch ~= bv and (ch:IsA("BodyVelocity") or ch:IsA("LinearVelocity")) then
+                    busy = true
+                    break
+                end
+            end
+        end
+        local md = hum.MoveDirection
+        if not busy and md.Magnitude > 0.05 then
+            local spd = Settings.speedMode == 2 and 185 or 115
+            bv.MaxForce = Vector3.new(1e5, 0, 1e5)
+            bv.Velocity = md.Unit * spd
+        elseif bv.MaxForce ~= Vector3.zero then
+            bv.MaxForce = Vector3.zero
+        end
     end
 end)
 local function getNetAttack()
