@@ -9,7 +9,7 @@ local Settings = {
     hopDelay = 15,
     fastAttack = false,
     bringMob = false,
-    attackRange = 65,
+    attackRange = 100,
     attackTarget = "Enemies",
     speedMode = 0,
     jumpMode = 0,
@@ -85,7 +85,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.25", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.26", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -657,7 +657,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.25"
+    title.Text = "RADAR v4.26"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -711,7 +711,7 @@ if type(readfile) == "function" then
         if v6 then Settings.bringMob = (v6 == "1") end
         if v7 then
             local rn = tonumber(v7)
-            if rn == 50 or rn == 65 or rn == 85 or rn == 120 then Settings.attackRange = rn end
+            if rn and rn >= 100 and rn <= 1000 and rn % 100 == 0 then Settings.attackRange = rn end
         end
         if v8 == "Enemies" or v8 == "All" then Settings.attackTarget = v8 end
         if v9 then local n = tonumber(v9); if n and n >= 0 and n <= 2 then Settings.speedMode = n end end
@@ -1040,7 +1040,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.25 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.26 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1332,7 +1332,7 @@ bind(bringMobBtn.Activated, function()
     saveCfg()
     setNotice(Settings.bringMob and "Đã bật Gom quái gần" or "Đã tắt Gom quái", Settings.bringMob and mint or muted, 3)
 end)
-local rangeSteps = {50, 65, 85, 120}
+local rangeSteps = {100, 200, 300, 400, 500, 600, 700, 800, 900, 1000}
 bind(rangeBtn.Activated, function()
     local idx = 1
     for i, v in ipairs(rangeSteps) do if v == Settings.attackRange then idx = i break end end
