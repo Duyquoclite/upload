@@ -16,6 +16,9 @@ local Settings = {
     infJump = false,
     fastDash = false,
     flyMode = 0,
+    espPlayers = false,
+    espFilter = "All",
+    espHideSafe = false,
     retryAfter = 12,
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
 }
@@ -82,7 +85,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.22", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.23", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -102,11 +105,12 @@ local function tabBtn(name, label, x, w)
     b.TextXAlignment = Enum.TextXAlignment.Center
     return b
 end
-local tabFruit = tabBtn("TabFruit", "Trái", 12, 74)
-local tabFarm = tabBtn("TabFarm", "Farm", 91, 74)
-local tabMove = tabBtn("TabMove", "Chỉ số", 170, 80)
-local tabServer = tabBtn("TabServer", "Server", 255, 74)
-local tabInfo = tabBtn("TabInfo", "Info", 334, 74)
+local tabFruit = tabBtn("TabFruit", "Trái", 12, 62)
+local tabEsp = tabBtn("TabEsp", "ESP", 78, 62)
+local tabFarm = tabBtn("TabFarm", "Farm", 144, 62)
+local tabMove = tabBtn("TabMove", "Chỉ số", 210, 66)
+local tabServer = tabBtn("TabServer", "Server", 280, 62)
+local tabInfo = tabBtn("TabInfo", "Info", 346, 62)
 
 local function makePage(name)
     return make("Frame", panel, {
@@ -115,6 +119,7 @@ local function makePage(name)
     })
 end
 local pageFruit = makePage("PageFruit")
+local pageEsp = makePage("PageEsp")
 local pageFarm = makePage("PageFarm")
 local pageMove = makePage("PageMove")
 local pageServer = makePage("PageServer")
@@ -151,6 +156,19 @@ local hopBtn = text(pageFruit, "Hop", "Đổi server", 202, 104, 94, 44, 12, min
 local lowBtn = text(pageFruit, "HopLow", "Ít người", 302, 104, 94, 44, 12, light, true)
 hopBtn.Font, hopBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 lowBtn.Font, lowBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
+
+local espPlyBtn, paintEspPly = toggle(pageEsp, "EspPly", "ESP Người", 0, 0, 194)
+local espFilterBtn, paintEspFilter = toggle(pageEsp, "EspFlt", "Lọc phe", 0, 52, 194, 72)
+local safeHideBtn, paintSafeHide = toggle(pageEsp, "SafeHide", "Ẩn SafeZone", 0, 104, 194)
+
+local espCard = text(pageEsp, "EspCard", "Đang quét người chơi...", 202, 0, 194, 148, 11, light)
+espCard.BackgroundTransparency = 0
+espCard.BackgroundColor3 = card
+espCard.TextYAlignment = Enum.TextYAlignment.Top
+espCard.TextWrapped = true
+espCard.TextTruncate = Enum.TextTruncate.None
+round(espCard, 9)
+make("UIPadding", espCard, {PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8)})
 
 local fastBtn, paintFast = toggle(pageFarm, "FastAtk", "Fast Attack", 0, 0, 194)
 local bringMobBtn, paintBringMob = toggle(pageFarm, "BringMob", "Gom quái gần", 0, 52, 194)
@@ -209,6 +227,7 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
 
 local tabs = {
     {btn = tabFruit, page = pageFruit},
+    {btn = tabEsp, page = pageEsp},
     {btn = tabFarm, page = pageFarm},
     {btn = tabMove, page = pageMove},
     {btn = tabServer, page = pageServer},
@@ -520,8 +539,93 @@ local function bringFruit(item, root)
     end)
 end
 
+local sky, coral = rgb(110, 195, 255), rgb(255, 95, 105)
+local plyEsp = {}
+local function dropPlyEsp(plr)
+    local e = plyEsp[plr]
+    if e then
+        if e.tag then e.tag:Destroy() end
+        plyEsp[plr] = nil
+    end
+end
+bind(Players.PlayerRemoving, dropPlyEsp)
+local function updatePlayerESP(myRoot)
+    local myTeam = player.Team and player.Team.Name or ""
+    local pvpOn, allyN, enemyN, rows = 0, 0, 0, {}
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= player then
+            local tm = plr.Team and plr.Team.Name or ""
+            local isMarine = tm == "Marines"
+            local isPirate = tm == "Pirates"
+            local sameMarine = myTeam == "Marines" and isMarine
+            local sameTeam = myTeam ~= "" and tm == myTeam
+            local pvpOff = plr:GetAttribute("PvpDisabled") == true
+            local inSafe = plr:GetAttribute("InSafeZone") == true
+            local loc = tostring(plr:GetAttribute("CurrentLocation") or plr:GetAttribute("ExactLocation") or plr:GetAttribute("NearestLandLocation") or "?")
+            local dF = plr:FindFirstChild("Data")
+            local lvO = dF and dF:FindFirstChild("Level")
+            local lv = (lvO and lvO.Value) or plr:GetAttribute("Level") or "?"
+            local ch = plr.Character
+            local h = ch and ch:FindFirstChildOfClass("Humanoid")
+            local hrp = ch and ch:FindFirstChild("HumanoidRootPart")
+            local hp = h and math.floor(math.max(0, h.Health)) or 0
+            local mhp = h and math.max(1, math.floor(h.MaxHealth)) or 1
+            local dist = (myRoot and hrp) and (hrp.Position - myRoot.Position).Magnitude or nil
+            if sameMarine then allyN = allyN + 1 elseif tm ~= "" then enemyN = enemyN + 1 end
+            if not pvpOff and not inSafe and not sameMarine then pvpOn = pvpOn + 1 end
+            local pheTag = isMarine and "HQ" or (isPirate and "HT" or "?")
+            local stateTag = sameMarine and "Đồng minh" or (inSafe and "SafeZone" or (pvpOff and "PvP TẮT" or "PvP BẬT"))
+            local col = sameMarine and sky or ((not pvpOff and not inSafe) and coral or (sameTeam and sky or amber))
+            rows[#rows + 1] = {
+                d = dist or 999999,
+                txt = string.format("%s [%s|%s] %d%% %s %s", plr.Name:sub(1, 10), pheTag, stateTag == "PvP BẬT" and "PvP" or (sameMarine and "ĐM" or "No"),
+                    math.floor(hp * 100 / mhp), dist and meters(dist) or "?", loc:sub(1, 11)),
+            }
+            local show = Settings.espPlayers and hrp and h and h.Health > 0
+            if show and Settings.espHideSafe and inSafe then show = false end
+            if show and Settings.espFilter == "Enemy" and sameTeam then show = false end
+            if show and Settings.espFilter == "Pvp" and (pvpOff or inSafe or sameMarine) then show = false end
+            if show then
+                local e = plyEsp[plr]
+                if not e or e.hrp ~= hrp then
+                    dropPlyEsp(plr)
+                    local tag = make("BillboardGui", gui, {
+                        Name = "PlyESP", AlwaysOnTop = true, Size = offset(252, 42),
+                        Adornee = hrp, StudsOffsetWorldSpace = Vector3.new(0, 4.2, 0),
+                    })
+                    local box = make("Frame", tag, {
+                        Size = UDim2.fromScale(1, 1), BackgroundColor3 = ink, BackgroundTransparency = 0.15, BorderSizePixel = 0,
+                    })
+                    round(box, 8)
+                    local st = make("UIStroke", box, {Color = col, Thickness = 1.2})
+                    local l1 = text(box, "L1", "", 6, 2, 240, 18, 11, col)
+                    l1.Font = Enum.Font.GothamBold
+                    l1.TextXAlignment = Enum.TextXAlignment.Center
+                    local l2 = text(box, "L2", "", 6, 20, 240, 18, 10, light)
+                    l2.TextXAlignment = Enum.TextXAlignment.Center
+                    e = {tag = tag, l1 = l1, l2 = l2, st = st, hrp = hrp}
+                    plyEsp[plr] = e
+                end
+                local pheFull = isMarine and "Hải Quân" or (isPirate and "Hải Tặc" or "Chưa phe")
+                e.st.Color = col
+                e.l1.TextColor3 = col
+                e.l1.Text = string.format("[%s | %s] %s (Lv.%s)", pheFull, stateTag, plr.Name, tostring(lv))
+                e.l2.Text = string.format("HP: %d/%d (%d%%) • %s • %s", hp, mhp, math.floor(hp * 100 / mhp), dist and meters(dist) or "?", loc)
+            else
+                dropPlyEsp(plr)
+            end
+        end
+    end
+    table.sort(rows, function(a, b) return a.d < b.d end)
+    local out = {string.format("PvP: %d  •  ĐM: %d  •  Khác: %d", pvpOn, allyN, enemyN)}
+    for i = 1, math.min(4, #rows) do out[#out + 1] = rows[i].txt end
+    if #rows == 0 then out[2] = "Không có người chơi khác" end
+    espCard.Text = table.concat(out, "\n")
+end
+
 local function refresh()
     local hum, root = actor()
+    updatePlayerESP(root)
     local count, nearest, closest, choice, best = 0, nil, math.huge, nil, math.huge
     local now = time()
     for item, entry in pairs(fruits) do
@@ -544,7 +648,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.22"
+    title.Text = "RADAR v4.23"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -587,6 +691,9 @@ if type(readfile) == "function" then
         local v11 = raw:match("infj=([01])")
         local v12 = raw:match("fdash=([01])")
         local v13 = raw:match("fly=(%d)")
+        local v14 = raw:match("espp=([01])")
+        local v15 = raw:match("espflt=(%a+)")
+        local v16 = raw:match("espsafe=([01])")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
@@ -603,14 +710,18 @@ if type(readfile) == "function" then
         if v11 then Settings.infJump = (v11 == "1") end
         if v12 then Settings.fastDash = (v12 == "1") end
         if v13 then local n = tonumber(v13); if n and n >= 0 and n <= 2 then Settings.flyMode = n end end
+        if v14 then Settings.espPlayers = (v14 == "1") end
+        if v15 == "All" or v15 == "Enemy" or v15 == "Pvp" then Settings.espFilter = v15 end
+        if v16 then Settings.espHideSafe = (v16 == "1") end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrange=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nfly=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrange=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nfly=%d\nespp=%d\nespflt=%s\nespsafe=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
             Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.attackRange, Settings.attackTarget,
-            Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.flyMode))
+            Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.flyMode,
+            Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -685,6 +796,7 @@ local function shutdown(clearCache)
     for _, watch in pairs(watchers) do watch:Disconnect() end
     for _, connection in ipairs(connections) do connection:Disconnect() end
     for _, entry in pairs(fruits) do forgetLabel(entry) end
+    for plr in pairs(plyEsp) do dropPlyEsp(plr) end
     table.clear(fruits)
     if gui.Parent then gui:Destroy() end
 end
@@ -919,7 +1031,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.22 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.23 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1111,9 +1223,16 @@ local function drawMoveOpts()
         spdNames[Settings.speedMode], flyNames[Settings.flyMode], jmpNames[Settings.jumpMode],
         Settings.infJump and "VH" or "T", Settings.fastDash and "BẬT" or "TẮT")
 end
+local fltNames = {All = "Tất cả", Enemy = "Khác phe", Pvp = "Bật PvP"}
+local function drawEspOpts()
+    paintEspPly(Settings.espPlayers)
+    paintEspFilter(true, fltNames[Settings.espFilter], Settings.espFilter == "Pvp" and coral or (Settings.espFilter == "Enemy" and amber or mint))
+    paintSafeHide(Settings.espHideSafe)
+end
 drawHopMode()
 drawFarmOpts()
 drawMoveOpts()
+drawEspOpts()
 syncAutoLoad(true)
 local function joinMarines()
     if not alive or not Settings.autoMarine then return end
@@ -1212,6 +1331,30 @@ bind(rangeBtn.Activated, function()
     drawFarmOpts()
     saveCfg()
     setNotice("Tầm đánh: " .. Settings.attackRange .. " studs", mint, 3)
+end)
+bind(espPlyBtn.Activated, function()
+    Settings.espPlayers = not Settings.espPlayers
+    drawEspOpts()
+    saveCfg()
+    refresh()
+    setNotice(Settings.espPlayers and "Đã bật ESP Người" or "Đã tắt ESP Người", Settings.espPlayers and mint or muted, 3)
+end)
+local fltOrder = {"All", "Enemy", "Pvp"}
+bind(espFilterBtn.Activated, function()
+    local idx = 1
+    for i, v in ipairs(fltOrder) do if v == Settings.espFilter then idx = i break end end
+    Settings.espFilter = fltOrder[(idx % #fltOrder) + 1]
+    drawEspOpts()
+    saveCfg()
+    refresh()
+    setNotice("Lọc ESP: " .. fltNames[Settings.espFilter], mint, 3)
+end)
+bind(safeHideBtn.Activated, function()
+    Settings.espHideSafe = not Settings.espHideSafe
+    drawEspOpts()
+    saveCfg()
+    refresh()
+    setNotice(Settings.espHideSafe and "Đã ẩn người trong SafeZone" or "Hiện cả SafeZone", mint, 3)
 end)
 bind(targetBtn.Activated, function()
     Settings.attackTarget = Settings.attackTarget == "Enemies" and "All" or "Enemies"
