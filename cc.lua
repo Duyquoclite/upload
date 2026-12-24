@@ -21,7 +21,7 @@ local Settings = {
     espFilter = "All",
     espHideSafe = false,
     pvpAim = false,
-    pvpRange = 600,
+    pvpRange = 1000,
     retryAfter = 12,
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
 }
@@ -88,7 +88,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.46", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.47", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -683,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.46"
+    title.Text = "RADAR v4.47"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -750,7 +750,7 @@ if type(readfile) == "function" then
         if v16 then Settings.espHideSafe = (v16 == "1") end
         if v17 then Settings.killAura = (v17 == "1") end
         if v18 then Settings.pvpAim = (v18 == "1") end
-        if v20 then local n = tonumber(v20); if n == 300 or n == 600 or n == 1000 then Settings.pvpRange = n end end
+        if v20 then local n = tonumber(v20); if n and n >= 200 and n <= 1000 then Settings.pvpRange = n end end
     end
 end
 local function saveCfg()
@@ -1073,7 +1073,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.46 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.47 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1707,10 +1707,10 @@ bind(pvp.aimBtn.Activated, function()
     setNotice(Settings.pvpAim and "Đã bật Ghim kẻ địch" or "Đã tắt Ghim kẻ địch", Settings.pvpAim and mint or muted, 3)
 end)
 bind(pvp.rngBtn.Activated, function()
-    Settings.pvpRange = Settings.pvpRange == 300 and 600 or (Settings.pvpRange == 600 and 1000 or 300)
+    Settings.pvpRange = Settings.pvpRange <= 200 and 1000 or (Settings.pvpRange - 200)
     pvp.draw()
     saveCfg()
-    setNotice("Tầm ghim: " .. tostring(Settings.pvpRange) .. " st", mint, 3)
+    setNotice("Tầm ghim: <= " .. tostring(Settings.pvpRange) .. " m", mint, 3)
 end)
 bind(gui.Destroying, function()
     pvp.state.alive = false
