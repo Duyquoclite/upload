@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.69", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.70", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -643,9 +643,12 @@ local function updatePlayerESP(myRoot)
                     plyEsp[plr] = e
                 end
                 local stShort = isAlly and "ĐM" or (inCombat and "ĐangPvP!" or (inSafe and "Safe" or (pvpOff and "NoPvP" or "PvP")))
+                local pct = math.floor(hp * 100 / mhp)
+                local dInt = dist and math.floor(dist + 0.5) or nil
+                e.hp, e.mhp, e.pct, e.loc, e.lastD = hp, mhp, pct, loc, dInt
                 e.l1.TextColor3 = col
                 e.l1.Text = string.format("[%s|%s] %s (%s)", pheTag, stShort, plr.Name, tostring(lv))
-                e.l2.Text = string.format("%d/%d (%d%%) • %s • %s", hp, mhp, math.floor(hp * 100 / mhp), dist and meters(dist) or "?", loc)
+                e.l2.Text = string.format("%d/%d (%d%%) • %s • %s", hp, mhp, pct, dInt and (tostring(dInt) .. "m") or "?", loc)
             else
                 dropPlyEsp(plr)
             end
@@ -683,7 +686,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.69"
+    title.Text = "RADAR v4.70"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1085,7 +1088,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.69 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.70 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -1797,9 +1800,8 @@ end
 if player.Character then watchCharTools(player.Character) end
 bind(player.CharacterAdded, watchCharTools)
 pvp.nextUi = 0
-pcall(function() Run:UnbindFromRenderStep("__RdrAim") end)
-Run:BindToRenderStep("__RdrAim", Enum.RenderPriority.Input.Value + 1, function()
-    if not alive then return end
+pvp.lastD = -1
+pvp.scan = function(withUi)
     local now = time()
     pvp.state.on = Settings.pvpAim
     if not Settings.pvpAim then
@@ -1810,7 +1812,7 @@ Run:BindToRenderStep("__RdrAim", Enum.RenderPriority.Input.Value + 1, function()
             pvp.tag.Adornee = nil
             pvp.tag.Enabled = false
         end
-        if now >= pvp.nextUi then
+        if withUi and now >= pvp.nextUi then
             pvp.nextUi = now + 0.15
             pvp.card.Text = string.format("Ghim: TẮT\nHook: %s\nChiêu dùng bừa sẽ tự khóa kẻ địch gần nhất.", pvp.hookOk and "OK" or "Thiếu hookmetamethod")
             pvp.card.TextColor3 = muted
@@ -1852,18 +1854,22 @@ Run:BindToRenderStep("__RdrAim", Enum.RenderPriority.Input.Value + 1, function()
     end
     pvp.state.part = bestP
     syncTool(pvp.state.char)
+    if not withUi then return end
     if bestP and bestPlr then
         if pvp.tag.Adornee ~= bestP then pvp.tag.Adornee = bestP end
         if not pvp.tag.Enabled then pvp.tag.Enabled = true end
-        if now >= pvp.nextUi then
-            pvp.nextUi = now + 0.12
+        local dInt = math.floor(bestD + 0.5)
+        if dInt ~= pvp.lastD or now >= pvp.nextUi then
+            pvp.lastD = dInt
+            pvp.nextUi = now + 0.08
             local hm = bestPlr.Character:FindFirstChildOfClass("Humanoid")
             pvp.card.Text = string.format("Đang ghim: %s (%dm)\nHP: %d/%d • Cam: %s\n%s",
-                bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0,
+                bestPlr.Name, dInt, hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0,
                 camNames[Settings.pvpCam], pvp.lastCall ~= "" and pvp.lastCall or ("Hook: " .. (pvp.hookOk and "OK" or "Thiếu")))
             pvp.card.TextColor3 = mint
         end
     else
+        pvp.lastD = -1
         if pvp.tag.Enabled then pvp.tag.Enabled = false; pvp.tag.Adornee = nil end
         if now >= pvp.nextUi then
             pvp.nextUi = now + 0.12
@@ -1871,6 +1877,11 @@ Run:BindToRenderStep("__RdrAim", Enum.RenderPriority.Input.Value + 1, function()
             pvp.card.TextColor3 = amber
         end
     end
+end
+pcall(function() Run:UnbindFromRenderStep("__RdrAim") end)
+Run:BindToRenderStep("__RdrAim", Enum.RenderPriority.Camera.Value, function()
+    if not alive then return end
+    pvp.scan(true)
 end)
 pcall(function() Run:UnbindFromRenderStep("__RdrCam") end)
 Run:BindToRenderStep("__RdrCam", Enum.RenderPriority.Camera.Value + 1, function()
@@ -1884,12 +1895,25 @@ Run:BindToRenderStep("__RdrCam", Enum.RenderPriority.Camera.Value + 1, function(
     local cam = workspace.CurrentCamera
     if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, pvp.aimPos(p)) end
 end)
+bind(Run.RenderStepped, function()
+    if not alive or not Settings.espPlayers then return end
+    local _, root = actor()
+    if not root then return end
+    local myPos = root.Position
+    for _, e in pairs(plyEsp) do
+        local hrp = e.hrp
+        if hrp and hrp.Parent and e.l2 then
+            local d = math.floor((hrp.Position - myPos).Magnitude + 0.5)
+            if d ~= e.lastD then
+                e.lastD = d
+                e.l2.Text = string.format("%d/%d (%d%%) • %dm • %s", e.hp or 0, e.mhp or 1, e.pct or 0, d, e.loc or "?")
+            end
+        end
+    end
+end)
 bind(Run.Heartbeat, function()
     if not alive or not Settings.pvpAim then return end
-    local _, root = actor()
-    if root then pvp.state.myPos = root.Position end
-    local p, mpv = pvp.state.part, pvp.state.mpVal
-    if p and p.Parent and mpv then pcall(function() mpv.Value = pvp.aimPos(p) end) end
+    pvp.scan(false)
 end)
 bind(gui.Destroying, function()
     if pvpToolConn then pvpToolConn:Disconnect() pvpToolConn = nil end
