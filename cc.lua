@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.41", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.42", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -678,7 +678,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.41"
+    title.Text = "RADAR v4.42"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1070,7 +1070,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.41 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.42 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1614,50 +1614,51 @@ pvp.hl = make("Highlight", gui, {
     Name = "PvpLockHL", FillColor = coral, OutlineColor = Color3.new(1, 1, 1),
     FillTransparency = 0.72, OutlineTransparency = 0.15, Enabled = false,
 })
-pvp.mouse = player:GetMouse()
 pvp.hookOk = type(hookmetamethod) == "function" and type(getnamecallmethod) == "function"
-if pvp.hookOk and not env.FruitRadarAimHooked then
+pvp.installHook = function()
+    if not pvp.hookOk or env.FruitRadarAimHooked then return end
     env.FruitRadarAimHooked = true
     local isCaller = type(checkcaller) == "function" and checkcaller or function() return false end
-    local oldIdx, oldNc
-    oldIdx = hookmetamethod(game, "__index", function(self, k)
+    local wrap = type(newcclosure) == "function" and newcclosure or function(f) return f end
+    local oldNc
+    oldNc = hookmetamethod(game, "__namecall", wrap(function(self, ...)
         local st = env.FruitRadarAimState
-        if st and st.alive and st.on and st.part and st.part.Parent and not isCaller() and self == pvp.mouse then
-            if k == "Hit" then return CFrame.new(st.part.Position) end
-            if k == "Target" then return st.part end
-        end
-        return oldIdx(self, k)
-    end)
-    oldNc = hookmetamethod(game, "__namecall", function(self, ...)
-        local st = env.FruitRadarAimState
+        if not st or not st.alive or not st.on then return oldNc(self, ...) end
+        local p = st.part
+        if not p or not p.Parent or isCaller() then return oldNc(self, ...) end
         local m = getnamecallmethod()
-        if st and st.alive and st.on and st.part and st.part.Parent and not isCaller() and (m == "FireServer" or m == "InvokeServer") then
-            if typeof(self) == "Instance" and (self:IsA("RemoteEvent") or self:IsA("RemoteFunction")) then
+        if m ~= "FireServer" and m ~= "InvokeServer" then return oldNc(self, ...) end
+        if typeof(self) == "Instance" then
+            local cn = self.ClassName
+            if cn == "RemoteEvent" or cn == "RemoteFunction" then
                 local n = self.Name
                 if n ~= "CommF_" and n ~= "__ServerBrowser" and n ~= "RE/RegisterHit" and n ~= "RE/RegisterAttack" and not n:match("Teleport") then
+                    local argc = select("#", ...)
                     local args = {...}
                     local changed = false
-                    for i = 1, #args do
+                    for i = 1, argc do
                         local tv = typeof(args[i])
                         if tv == "Vector3" then
-                            args[i] = st.part.Position
+                            args[i] = p.Position
                             changed = true
                         elseif tv == "CFrame" then
-                            args[i] = CFrame.new(st.part.Position)
+                            args[i] = CFrame.new(p.Position)
                             changed = true
                         end
                     end
-                    if changed then return oldNc(self, table.unpack(args)) end
+                    if changed then return oldNc(self, table.unpack(args, 1, argc)) end
                 end
             end
         end
         return oldNc(self, ...)
-    end)
+    end))
 end
+if Settings.pvpAim then pvp.installHook() end
 bind(pvp.aimBtn.Activated, function()
     Settings.pvpAim = not Settings.pvpAim
+    if Settings.pvpAim then pvp.installHook() end
     pvp.state.on = Settings.pvpAim
-    if not Settings.pvpAim then pvp.state.part = nil; pvp.hl.Enabled = false end
+    if not Settings.pvpAim then pvp.state.part = nil; pvp.hl.Adornee = nil; pvp.hl.Enabled = false end
     pvp.draw()
     saveCfg()
     setNotice(Settings.pvpAim and "Đã bật Ghim kẻ địch" or "Đã tắt Ghim kẻ địch", Settings.pvpAim and mint or muted, 3)
@@ -1725,14 +1726,13 @@ task.spawn(function()
             end
             pvp.state.part = bestP
             if bestP and bestPlr then
-                pvp.hl.Adornee = bestPlr.Character
-                pvp.hl.Enabled = true
+                pcall(function() pvp.hl.Adornee = bestPlr.Character; pvp.hl.Enabled = true end)
                 local hm = bestPlr.Character:FindFirstChildOfClass("Humanoid")
                 pvp.card.Text = string.format("Đang ghim: %s\nKhoảng cách: %d m\nHP: %d/%d • Hook: %s",
-                    bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0, pvp.hookOk and "OK" or "Mouse")
+                    bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0, pvp.hookOk and "OK" or "Thiếu")
                 pvp.card.TextColor3 = mint
             else
-                pvp.hl.Enabled = false
+                pcall(function() pvp.hl.Enabled = false; pvp.hl.Adornee = nil end)
                 pvp.card.Text = string.format("Ghim: BẬT (chưa thấy địch <= %d st)\nHook: %s", Settings.pvpRange, pvp.hookOk and "OK" or "Thiếu")
                 pvp.card.TextColor3 = amber
             end
