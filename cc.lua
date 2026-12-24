@@ -6,6 +6,8 @@ local Settings = {
     autoLoad = true,
     autoMarine = true,
     autoHop = false,
+    hopMode = "Desc",
+    hopDelay = 15,
     speed = 1000, -- studs per second
     retryAfter = 12,          -- seconds before trying an inaccessible fruit again
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
@@ -55,7 +57,7 @@ local function round(obj, px)
     make("UICorner", obj, {CornerRadius = UDim.new(0, px)})
 end
 local panel = make("Frame", gui, {
-    Name = "Panel", Size = offset(280, 472), BackgroundColor3 = ink,
+    Name = "Panel", Size = offset(280, 522), BackgroundColor3 = ink,
     BorderSizePixel = 0, Active = true, ClipsDescendants = true,
 })
 round(panel, 14)
@@ -73,7 +75,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.11", 14, 5, 101, 36, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.12", 14, 5, 101, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 120, 6, 32, 32, 13, amber, true)
@@ -86,18 +88,19 @@ reload.TextXAlignment = Enum.TextXAlignment.Center
 fold.TextXAlignment = Enum.TextXAlignment.Center
 close.TextXAlignment = Enum.TextXAlignment.Center
 
-local function toggle(name, caption, y)
+local function toggle(name, caption, y, pillW)
+    local pw = pillW or 62
     local row = text(panel, name, "", 12, y, 256, 43, 14, light, true)
-    text(row, "Caption", caption, 12, 0, 166, 43, 14, light)
-    local flag = text(row, "State", "", 182, 8, 62, 27, 12, ink)
+    text(row, "Caption", caption, 12, 0, 232 - pw, 43, 14, light)
+    local flag = text(row, "State", "", 244 - pw, 8, pw, 27, 12, ink)
     flag.TextXAlignment = Enum.TextXAlignment.Center
     flag.BackgroundTransparency = 0
     flag.Font = Enum.Font.GothamBold
     round(flag, 8)
-    return row, function(on)
-        flag.Text = on and "BẬT" or "TẮT"
-        flag.BackgroundColor3 = on and mint or edge
-        flag.TextColor3 = on and ink or light
+    return row, function(on, label, col)
+        flag.Text = label or (on and "BẬT" or "TẮT")
+        flag.BackgroundColor3 = col or (on and mint or edge)
+        flag.TextColor3 = (on or col) and ink or light
     end
 end
 local espButton, paintESP = toggle("ESP", "ESP trái", 48)
@@ -105,13 +108,14 @@ local autoButton, paintAuto = toggle("Collect", "Tự nhặt trái", 98)
 local loadBtn, paintAutoLoad = toggle("AutoLoad", "Auto load menu", 148)
 local marineBtn, paintMarine = toggle("AutoMarine", "Auto Hải Quân", 198)
 local autoHopBtn, paintAutoHop = toggle("AutoHop", "Auto hop ko trái", 248)
-local summary = text(panel, "Summary", "", 15, 297, 250, 24, 14, light)
-local status = text(panel, "Status", "", 15, 321, 250, 23, 12, muted)
-local uptime = text(panel, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 15, 346, 250, 68, 13, mint)
+local hopModeBtn, paintHopMode = toggle("HopMode", "Kiểu auto hop", 298, 86)
+local summary = text(panel, "Summary", "", 15, 347, 250, 24, 14, light)
+local status = text(panel, "Status", "", 15, 371, 250, 23, 12, muted)
+local uptime = text(panel, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 15, 396, 250, 68, 13, mint)
 uptime.TextWrapped = true
 uptime.TextTruncate = Enum.TextTruncate.None
-local hopBtn = text(panel, "Hop", "Đổi server", 12, 420, 124, 38, 13, mint, true)
-local lowBtn = text(panel, "HopLow", "Ít người", 144, 420, 124, 38, 13, light, true)
+local hopBtn = text(panel, "Hop", "Đổi server", 12, 470, 124, 38, 13, mint, true)
+local lowBtn = text(panel, "HopLow", "Ít người", 144, 470, 124, 38, 13, light, true)
 hopBtn.Font, hopBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 lowBtn.Font, lowBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 local reloading, hopping, statusHoldUntil = false, false, 0
@@ -149,7 +153,7 @@ local compact = false
 local function layout(x, y)
     local bounds = gui.AbsoluteSize
     if bounds.X < 1 or bounds.Y < 1 then return end
-    local height = compact and 44 or 472
+    local height = compact and 44 or 522
     scale.Scale = math.min(1, bounds.X / 280, bounds.Y / height)
     panel.Size = offset(280, height)
     panel.Position = offset(
@@ -388,7 +392,7 @@ local function refresh()
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.11 • " .. short) or "RADAR v4.11"
+    title.Text = compact and ("v4.12 • " .. short) or "RADAR v4.12"
     summary.Text = short
     if reloading or hopping or time() < statusHoldUntil then return end
     status.TextColor3 = muted
@@ -425,15 +429,17 @@ if type(readfile) == "function" then
         local v1 = raw:match("autoload=([01])")
         local v2 = raw:match("marine=([01])")
         local v3 = raw:match("autohop=([01])")
+        local v4 = raw:match("hopmode=(%a+)")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
+        if v4 == "Asc" or v4 == "Desc" then Settings.hopMode = v4 end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d",
-            Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0))
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s",
+            Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -553,7 +559,7 @@ local function loadVisited()
         if ok and type(raw) == "string" then
             for line in raw:gmatch("[^\r\n]+") do
                 local id, ts = line:match("^([^=]+)=(%d+)$")
-                if id and ts and now - tonumber(ts) < 600 then m[id] = tonumber(ts) end
+                if id and ts and now - tonumber(ts) < 1800 then m[id] = tonumber(ts) end
             end
         end
     end
@@ -589,7 +595,7 @@ local function querySB(sb, visited)
         local ok, res = pcall(sb.InvokeServer, sb, mode == "get" and "get" or p, mode == "get" and p or nil)
         return ok and type(res) == "table" and res or nil
     end
-    for pg = 1, 5 do
+    for pg = 1, 6 do
         local tbl = tryPage(pg)
         if not tbl then break end
         for id, info in pairs(tbl) do
@@ -603,7 +609,7 @@ local function querySB(sb, visited)
                 end
             end
         end
-        if #fresh >= 20 then break end
+        if #fresh >= 45 then break end
         task.wait(0.1)
     end
     local picks = #fresh > 0 and fresh or fallback
@@ -742,7 +748,7 @@ bind(copyBtn.Activated, function()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.11 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.12 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -909,6 +915,11 @@ paintAuto(Settings.collect)
 paintAutoLoad(Settings.autoLoad)
 paintMarine(Settings.autoMarine)
 paintAutoHop(Settings.autoHop)
+local function drawHopMode()
+    local rnd = Settings.hopMode == "Desc"
+    paintHopMode(true, rnd and "Ngẫu nhiên" or "Ít người", rnd and mint or amber)
+end
+drawHopMode()
 syncAutoLoad(true)
 local huntToken = 0
 local function countFruits()
@@ -948,18 +959,23 @@ local function runAutoHunt()
     task.spawn(function()
         if Settings.autoMarine then joinMarines() end
         if not alive or tok ~= huntToken or not Settings.autoHop then return end
-        local waitEnd = time() + 2.2
+        local waitEnd = time() + Settings.hopDelay
         while alive and tok == huntToken and Settings.autoHop and time() < waitEnd do
-            setNotice(string.format("Quét trái (%.0fs)...", math.ceil(waitEnd - time())), muted, 1)
-            task.wait(0.25)
+            local n = countFruits()
+            if n > 0 then
+                setNotice("Có " .. n .. " trái — giữ server!", mint, 6)
+                return
+            end
+            setNotice(string.format("Ko có trái — đổi sau %ds...", math.max(1, math.ceil(waitEnd - time()))), amber, 1)
+            task.wait(0.5)
         end
         if not alive or tok ~= huntToken or not Settings.autoHop or hopping or reloading then return end
         local n = countFruits()
         if n > 0 then
             setNotice("Có " .. n .. " trái — giữ server!", mint, 6)
         else
-            setNotice("Không có trái — tự đổi server...", amber, 4)
-            startHop("Asc")
+            setNotice("Đang đổi server (" .. (Settings.hopMode == "Desc" and "Ngẫu nhiên" or "Ít người") .. ")...", amber, 4)
+            startHop(Settings.hopMode)
         end
     end)
 end
@@ -983,6 +999,12 @@ bind(autoHopBtn.Activated, function()
         huntToken = huntToken + 1
         setNotice("Đã tắt auto hop", muted, 3)
     end
+end)
+bind(hopModeBtn.Activated, function()
+    Settings.hopMode = Settings.hopMode == "Desc" and "Asc" or "Desc"
+    drawHopMode()
+    saveCfg()
+    setNotice("Kiểu auto hop: " .. (Settings.hopMode == "Desc" and "Ngẫu nhiên" or "Ít người"), mint, 3)
 end)
 if Settings.autoMarine or Settings.autoHop then runAutoHunt() end
 local nextClock = 0
