@@ -88,7 +88,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.49", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.50", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -688,7 +688,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.49"
+    title.Text = "RADAR v4.50"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1078,7 +1078,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.49 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.50 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1627,44 +1627,41 @@ pvp.tagTxt.TextXAlignment = Enum.TextXAlignment.Center
 pvp.tagTxt.TextStrokeTransparency = 0.25
 pvp.mouse = player:GetMouse()
 env.FruitRadarAimMouse = pvp.mouse
-pvp.aimPos = function(p, myRoot)
-    local pos = p.Position
-    local d = myRoot and (pos - myRoot.Position).Magnitude or 999
-    if d <= 140 then return pos end
-    local vel = p.AssemblyLinearVelocity
-    if vel.Magnitude > 2 then
-        local t = math.min(0.06, (d - 140) / 8000)
-        local lead = Vector3.new(vel.X, vel.Y * 0.3, vel.Z) * t
-        if lead.Magnitude > 9 then lead = lead.Unit * 9 end
-        pos = pos + lead
-    end
-    return pos
+pvp.aimPos = function(p)
+    return p.Position
 end
 env.FruitRadarAimPos = pvp.aimPos
 pvp.hookOk = type(hookmetamethod) == "function" and type(getnamecallmethod) == "function"
 pvp.installHook = function()
-    if not pvp.hookOk or env.FruitRadarAimHooked then return end
-    env.FruitRadarAimHooked = true
+    if not pvp.hookOk then return end
     local isCaller = type(checkcaller) == "function" and checkcaller or function() return false end
-    local wrap = type(newcclosure) == "function" and newcclosure or function(f) return f end
-    local oldIdx, oldNc
-    oldIdx = hookmetamethod(game, "__index", wrap(function(self, k)
+    local function patchVec(av, ap, dir)
+        if math.abs(av.Magnitude - 1) < 0.05 and math.abs(av.Y) < 0.99 then
+            return dir, true
+        elseif av.Magnitude > 20 then
+            return ap, true
+        end
+        return av, false
+    end
+    env.FruitRadarAimIdx = function(self, k, oldIdx)
         if k == "Hit" or k == "Target" then
             local st = env.FruitRadarAimState
             if st and st.alive and st.on then
                 local p = st.part
-                if p and p.Parent and rawequal(self, env.FruitRadarAimMouse) and not isCaller() then
+                if p and p.Parent and not isCaller() and typeof(self) == "Instance" and self.ClassName == "Mouse" then
                     if k == "Target" then return p end
                     local ch = player.Character
                     local myRoot = ch and ch:FindFirstChild("HumanoidRootPart")
-                    local ap = env.FruitRadarAimPos and env.FruitRadarAimPos(p, myRoot) or p.Position
-                    return CFrame.new(ap)
+                    local ap = p.Position
+                    local dir = myRoot and (ap - myRoot.Position)
+                    dir = (dir and dir.Magnitude > 0.05) and dir.Unit or Vector3.new(0, 0, -1)
+                    return CFrame.new(ap, ap + dir)
                 end
             end
         end
         return oldIdx(self, k)
-    end))
-    oldNc = hookmetamethod(game, "__namecall", wrap(function(self, ...)
+    end
+    env.FruitRadarAimNc = function(self, oldNc, ...)
         local st = env.FruitRadarAimState
         if not st or not st.alive or not st.on then return oldNc(self, ...) end
         local p = st.part
@@ -1675,14 +1672,10 @@ pvp.installHook = function()
             local cn = self.ClassName
             if cn == "RemoteEvent" or cn == "RemoteFunction" then
                 local n = self.Name
-                local ch = player.Character
-                local p1 = self.Parent
-                local p2 = p1 and p1.Parent
-                local isTool = ch and (p1 == ch or p2 == ch)
-                local isSkill = isTool or n == "CommE" or (p1 and p1.Name == "Net" and n ~= "RE/RegisterHit" and n ~= "RE/RegisterAttack")
-                if isSkill and n ~= "CommF_" and n ~= "__ServerBrowser" and not n:match("Teleport") then
+                if n ~= "CommF_" and n ~= "__ServerBrowser" and n ~= "RE/RegisterHit" and n ~= "RE/RegisterAttack" and not n:match("Teleport") and not n:match("Sound") and not n:match("Anim") then
+                    local ch = player.Character
                     local myRoot = ch and ch:FindFirstChild("HumanoidRootPart")
-                    local ap = env.FruitRadarAimPos and env.FruitRadarAimPos(p, myRoot) or p.Position
+                    local ap = p.Position
                     local dir = myRoot and (ap - myRoot.Position)
                     dir = (dir and dir.Magnitude > 0.05) and dir.Unit or Vector3.new(0, 0, -1)
                     local argc = select("#", ...)
@@ -1692,22 +1685,42 @@ pvp.installHook = function()
                         local av = args[i]
                         local tv = typeof(av)
                         if tv == "Vector3" then
-                            if math.abs(av.Magnitude - 1) < 0.05 and math.abs(av.Y) < 0.99 then
-                                args[i] = dir
-                                changed = true
-                            elseif av.Magnitude > 20 then
-                                args[i] = ap
-                                changed = true
-                            end
+                            local nv, chg = patchVec(av, ap, dir)
+                            if chg then args[i] = nv; changed = true end
                         elseif tv == "CFrame" then
                             args[i] = CFrame.new(ap, ap + dir)
                             changed = true
+                        elseif tv == "table" then
+                            for tk, tv2 in pairs(av) do
+                                local t2 = typeof(tv2)
+                                if t2 == "Vector3" then
+                                    local nv, chg = patchVec(tv2, ap, dir)
+                                    if chg then av[tk] = nv; changed = true end
+                                elseif t2 == "CFrame" then
+                                    av[tk] = CFrame.new(ap, ap + dir)
+                                    changed = true
+                                end
+                            end
                         end
                     end
                     if changed then return oldNc(self, table.unpack(args, 1, argc)) end
                 end
             end
         end
+        return oldNc(self, ...)
+    end
+    if env.FruitRadarAimHooked then return end
+    env.FruitRadarAimHooked = true
+    local wrap = type(newcclosure) == "function" and newcclosure or function(f) return f end
+    local oldIdx, oldNc
+    oldIdx = hookmetamethod(game, "__index", wrap(function(self, k)
+        local fn = env.FruitRadarAimIdx
+        if fn then return fn(self, k, oldIdx) end
+        return oldIdx(self, k)
+    end))
+    oldNc = hookmetamethod(game, "__namecall", wrap(function(self, ...)
+        local fn = env.FruitRadarAimNc
+        if fn then return fn(self, oldNc, ...) end
         return oldNc(self, ...)
     end))
 end
