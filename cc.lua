@@ -90,7 +90,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.82", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.83", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -282,7 +282,33 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
     local capFail, sfFail, lblFail = makeList("StatFail", 202, "Failed (0)", amber)
 
     local SF = "radar_fruit_stats.txt"
-    Settings._stats = {ok = {}, fail = {}}
+    Settings._stats = {ok = {}, fail = {}, price = {}}
+    local prices = {
+        rocket=5000, spin=7500, blade=30000, chop=30000, spring=60000, bomb=80000,
+        smoke=100000, spike=180000, flame=250000, falcon=300000, eagle=550000,
+        ice=350000, sand=420000, dark=500000, diamond=600000, light=650000,
+        rubber=750000, barrier=800000, creation=1400000, ghost=940000, magma=960000,
+        quake=1000000, buddha=1200000, love=1300000, spider=1500000, sound=1700000,
+        phoenix=1800000, portal=1900000, rumble=2100000, lightning=2100000, pain=2300000,
+        blizzard=2400000, gravity=2500000, mammoth=2700000, ["t-rex"]=2700000, trex=2700000,
+        dough=2800000, shadow=2900000, venom=3000000, control=3200000, gas=3200000,
+        spirit=3400000, leopard=5000000, tiger=5000000, yeti=5000000, kitsune=8000000, dragon=15000000,
+    }
+    local function fmtBeli(v)
+        if not v or v <= 0 then return "?" end
+        if v >= 1000000 then
+            local m = v / 1000000
+            return (m == math.floor(m)) and (math.floor(m) .. "M") or string.format("%.1fM", m)
+        end
+        if v >= 1000 then
+            local k = v / 1000
+            return (k == math.floor(k)) and (math.floor(k) .. "K") or string.format("%.1fK", k)
+        end
+        return tostring(math.floor(v))
+    end
+    local function getPrice(nm)
+        return Settings._stats.price[nm] or prices[nm:lower()] or (nm:lower():find("dragon", 1, true) and 15000000) or 0
+    end
     local function normName(s)
         local nm = tostring(s or "Fruit"):gsub("[|=\r\n]", " "):gsub("^%s+", ""):gsub("%s+$", "")
         nm = nm:gsub("^[Tt]r\195\161i%s+", ""):gsub("^[Tt]rai%s+", ""):gsub("%s+[Ff]ruit$", "")
@@ -295,55 +321,69 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
         local out = {}
         for k, v in pairs(Settings._stats.ok) do if v > 0 then out[#out + 1] = "S|" .. k .. "=" .. v end end
         for k, v in pairs(Settings._stats.fail) do if v > 0 then out[#out + 1] = "F|" .. k .. "=" .. v end end
+        for k, v in pairs(Settings._stats.price) do if v > 0 then out[#out + 1] = "P|" .. k .. "=" .. v end end
         pcall(writefile, SF, table.concat(out, "\n"))
     end
     local function fmtMap(m, emptyTxt)
-        local arr, tot = {}, 0
+        local arr, tot, beli = {}, 0, 0
         for k, v in pairs(m) do
-            if v > 0 then arr[#arr + 1] = {k = k, v = v}; tot = tot + v end
+            if v > 0 then
+                local pr = getPrice(k)
+                arr[#arr + 1] = {k = k, v = v, p = pr}
+                tot = tot + v
+                beli = beli + pr * v
+            end
         end
         table.sort(arr, function(a, b)
             if a.v ~= b.v then return a.v > b.v end
             return a.k < b.k
         end)
         local lines = {}
-        for _, it in ipairs(arr) do lines[#lines + 1] = "• " .. it.k .. " x" .. it.v end
+        for _, it in ipairs(arr) do
+            local ps = it.p > 0 and (" (" .. fmtBeli(it.p) .. ")") or ""
+            lines[#lines + 1] = "• " .. it.k .. ps .. " x" .. it.v
+        end
         local h = math.max(88, math.max(1, #lines) * 15 + 10)
-        return tot, #lines > 0 and table.concat(lines, "\n") or emptyTxt, h
+        return tot, beli, #lines > 0 and table.concat(lines, "\n") or emptyTxt, h
     end
     local function drawStats()
-        local okN, okTxt, okH = fmtMap(Settings._stats.ok, "None")
-        local fN, fTxt, fH = fmtMap(Settings._stats.fail, "None")
-        hdr.Text = string.format("Stored: %d  |  Failed: %d", okN, fN)
+        local okN, okB, okTxt, okH = fmtMap(Settings._stats.ok, "None")
+        local fN, fB, fTxt, fH = fmtMap(Settings._stats.fail, "None")
+        hdr.Text = string.format("Stored: %d (%s) | Failed: %d (%s)", okN, fmtBeli(okB), fN, fmtBeli(fB))
         capOk.Text = "Stored (" .. okN .. ")"
         capFail.Text = "Failed (" .. fN .. ")"
         lblOk.Text, lblOk.Size, sfOk.CanvasSize = okTxt, UDim2.new(1, -6, 0, okH), UDim2.fromOffset(0, okH)
         lblFail.Text, lblFail.Size, sfFail.CanvasSize = fTxt, UDim2.new(1, -6, 0, fH), UDim2.fromOffset(0, fH)
-        fruitNote.Text = string.format("Thu/Cất: Tự động  •  Hop: %ds\nStored: %d  |  Failed: %d", Settings.hopDelay, okN, fN)
+        fruitNote.Text = string.format("Thu/Cất: Tự động  •  Hop: %ds\nStored: %d (%s) | Fail: %d", Settings.hopDelay, okN, fmtBeli(okB), fN)
     end
     if type(readfile) == "function" then
         local okR, raw = pcall(readfile, SF)
         if okR and type(raw) == "string" then
             for ln in raw:gmatch("[^\r\n]+") do
-                local tp, nm, cnt = ln:match("^([SF])|(.+)=(%d+)$")
+                local tp, nm, cnt = ln:match("^([SFP])|(.+)=(%d+)$")
                 local n = tonumber(cnt)
                 if tp and nm and n and n > 0 then
-                    local bucket = tp == "S" and Settings._stats.ok or Settings._stats.fail
                     local key = normName(nm)
-                    bucket[key] = (bucket[key] or 0) + n
+                    if tp == "P" then
+                        Settings._stats.price[key] = n
+                    else
+                        local bucket = tp == "S" and Settings._stats.ok or Settings._stats.fail
+                        bucket[key] = (bucket[key] or 0) + n
+                    end
                 end
             end
         end
     end
-    Settings._addFruitStat = function(isOk, name)
+    Settings._addFruitStat = function(isOk, name, priceVal)
         local nm = normName(name)
+        if type(priceVal) == "number" and priceVal > 0 then Settings._stats.price[nm] = priceVal end
         local b = isOk and Settings._stats.ok or Settings._stats.fail
         b[nm] = (b[nm] or 0) + 1
         saveStats()
         drawStats()
     end
     bind(clr.Activated, function()
-        Settings._stats = {ok = {}, fail = {}}
+        Settings._stats = {ok = {}, fail = {}, price = {}}
         saveStats()
         drawStats()
         setNotice("Cleared fruit stats", muted, 3)
@@ -644,9 +684,10 @@ local function storeFruits()
                 local bp, ch = player:FindFirstChild("Backpack"), player.Character
                 if t.Parent == bp or t.Parent == ch then
                     local fname = tostring(t:GetAttribute("OriginalName") or t.Name)
-                    local done = false
+                    local fprice = tonumber(t:GetAttribute("Price") or t:GetAttribute("Cost") or t:GetAttribute("Value"))
+                    local done, okInv, resInv = false, false, nil
                     task.spawn(function()
-                        pcall(cf.InvokeServer, cf, "StoreFruit", fname, t)
+                        okInv, resInv = pcall(cf.InvokeServer, cf, "StoreFruit", fname, t)
                         done = true
                     end)
                     for _ = 1, 15 do
@@ -655,9 +696,12 @@ local function storeFruits()
                     end
                     task.wait(0.25)
                     bp, ch = player:FindFirstChild("Backpack"), player.Character
-                    if t.Parent == bp or t.Parent == ch then
+                    local humNow = ch and ch:FindFirstChildOfClass("Humanoid")
+                    local stillHeld = (t.Parent == bp or t.Parent == ch)
+                    local invRejected = done and (not okInv or resInv == false or type(resInv) == "string")
+                    if stillHeld or invRejected then
                         storeFailed[t] = true
-                        if Settings._addFruitStat then Settings._addFruitStat(false, fname) end
+                        if Settings._addFruitStat then Settings._addFruitStat(false, fname, fprice) end
                         if Settings._high and Settings._high(t) then
                             keepHigh = true
                             huntToken = huntToken + 1
@@ -666,9 +710,9 @@ local function storeFruits()
                             hopLow = true
                             setNotice("Kho đầy (" .. fname .. " < 1M) — chờ " .. Settings.hopDelay .. "s đổi server!", amber, 4)
                         end
-                    else
+                    elseif done and okInv and alive and humNow and humNow.Health > 0 and t.Parent ~= bp and t.Parent ~= ch then
                         storedAny = true
-                        if Settings._addFruitStat then Settings._addFruitStat(true, fname) end
+                        if Settings._addFruitStat then Settings._addFruitStat(true, fname, fprice) end
                         setNotice("Đã cất trái: " .. fname, mint, 4)
                     end
                 end
@@ -864,7 +908,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.82"
+    title.Text = "RADAR v4.83"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1306,7 +1350,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.82 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.83 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -2245,7 +2289,28 @@ task.spawn(function()
         if Settings.fastAttack or Settings.killAura or Settings.bringMob then
             local hum, root = actor()
             if hum and root then
-                if Settings.bringMob or Settings.killAura then bringNearbyMobs(root) end
+                if Settings.killAura then
+                    if type(sethiddenproperty) == "function" then
+                        pcall(sethiddenproperty, player, "SimulationRadius", math.huge)
+                        pcall(sethiddenproperty, player, "MaxSimulationRadius", math.huge)
+                    end
+                    local en = workspace:FindFirstChild("Enemies")
+                    if en then
+                        local kr = Settings.longRange and 120 or 45
+                        for _, m in ipairs(en:GetChildren()) do
+                            local eh = m:FindFirstChildOfClass("Humanoid")
+                            local ep = m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("Head")
+                            if eh and eh.Health > 0 and ep and ep:IsA("BasePart") and (ep.Position - root.Position).Magnitude <= kr then
+                                pcall(function()
+                                    eh.Health = 0
+                                    eh:ChangeState(Enum.HumanoidStateType.Dead)
+                                    m:BreakJoints()
+                                end)
+                            end
+                        end
+                    end
+                end
+                if Settings.bringMob then bringNearbyMobs(root) end
                 local hits = collectTargets(root)
                 inRangeCount = #hits
                 if (Settings.fastAttack or Settings.killAura) and #hits > 0 then
@@ -2255,12 +2320,15 @@ task.spawn(function()
                         local ra, rh = getNetAttack()
                         if ra and rh then
                             local list = {}
-                            local cap = Settings.killAura and 8 or 6
+                            local cap = 15
                             for i = 1, math.min(cap, #hits) do
                                 list[i] = {hits[i].m, hits[i].p}
                             end
+                            local bursts = Settings.fastAttack and 3 or 1
                             pcall(ra.FireServer, ra, 0)
-                            pcall(rh.FireServer, rh, hits[1].p, list)
+                            for _ = 1, bursts do
+                                pcall(rh.FireServer, rh, hits[1].p, list)
+                            end
                         else
                             pcall(tool.Activate, tool)
                         end
@@ -2269,7 +2337,7 @@ task.spawn(function()
             else
                 inRangeCount = 0
             end
-            task.wait(Settings.killAura and 0.06 or 0.08)
+            task.wait((Settings.fastAttack or Settings.killAura) and 0.025 or 0.08)
         else
             inRangeCount = 0
             task.wait(0.3)
