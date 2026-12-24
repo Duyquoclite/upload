@@ -76,7 +76,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.17", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.18", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -237,15 +237,32 @@ local function updateUptime()
     end
 end
 local compact = false
+local miniBtn = make("TextButton", gui, {
+    Name = "MiniIcon", Size = offset(48, 48), Position = offset(16, 16),
+    BackgroundColor3 = ink, BorderSizePixel = 0, Active = true, Visible = false,
+    Text = "R", TextSize = 18, Font = Enum.Font.GothamBold, TextColor3 = mint,
+})
+round(miniBtn, 12)
+local miniStroke = make("UIStroke", miniBtn, {Color = mint, Thickness = 1.5})
+local miniScale = make("UIScale", miniBtn, {Scale = 1})
+local function layoutMini(x, y)
+    local bounds = gui.AbsoluteSize
+    if bounds.X < 1 or bounds.Y < 1 then return end
+    local s = miniScale.Scale
+    miniBtn.Position = offset(
+        math.clamp(x, 0, math.max(0, bounds.X - 48 * s)),
+        math.clamp(y, 0, math.max(0, bounds.Y - 48 * s)))
+end
 local function layout(x, y)
     local bounds = gui.AbsoluteSize
     if bounds.X < 1 or bounds.Y < 1 then return end
-    local height = compact and 44 or 280
-    scale.Scale = math.min(1, bounds.X / 420, bounds.Y / height)
-    panel.Size = offset(420, height)
+    scale.Scale = math.min(1, bounds.X / 420, bounds.Y / 280)
+    miniScale.Scale = scale.Scale
+    panel.Size = offset(420, 280)
     panel.Position = offset(
         math.clamp(x, 0, math.max(0, bounds.X - 420 * scale.Scale)),
-        math.clamp(y, 0, math.max(0, bounds.Y - height * scale.Scale)))
+        math.clamp(y, 0, math.max(0, bounds.Y - 280 * scale.Scale)))
+    if compact then layoutMini(miniBtn.Position.X.Offset, miniBtn.Position.Y.Offset) end
 end
 local function fit()
     layout(panel.Position.X.Offset, panel.Position.Y.Offset)
@@ -253,27 +270,49 @@ end
 layout(gui.AbsoluteSize.X - 434, 18)
 bind(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
 bind(fold.Activated, function()
-    compact = not compact
-    fold.Text = compact and "+" or "-"
-    fit()
+    compact = true
+    panel.Visible = false
+    layoutMini(panel.Position.X.Offset + 420 * scale.Scale - 48 * miniScale.Scale, panel.Position.Y.Offset)
+    miniBtn.Visible = true
 end)
 local drag, origin, initial
+local miniDrag, miniOrigin, miniInit, miniMoved
 bind(title.InputBegan, function(input)
     if input.UserInputType == Enum.UserInputType.Touch
         or input.UserInputType == Enum.UserInputType.MouseButton1 then
         drag, origin, initial = input, input.Position, panel.Position
     end
 end)
+bind(miniBtn.InputBegan, function(input)
+    if input.UserInputType == Enum.UserInputType.Touch
+        or input.UserInputType == Enum.UserInputType.MouseButton1 then
+        miniDrag, miniOrigin, miniInit, miniMoved = input, input.Position, miniBtn.Position, false
+    end
+end)
 bind(Input.InputChanged, function(input)
-    if not drag then return end
-    if input == drag or (drag.UserInputType == Enum.UserInputType.MouseButton1
-        and input.UserInputType == Enum.UserInputType.MouseMovement) then
+    if drag and (input == drag or (drag.UserInputType == Enum.UserInputType.MouseButton1
+        and input.UserInputType == Enum.UserInputType.MouseMovement)) then
         local delta = input.Position - origin
         layout(initial.X.Offset + delta.X, initial.Y.Offset + delta.Y)
+    end
+    if miniDrag and (input == miniDrag or (miniDrag.UserInputType == Enum.UserInputType.MouseButton1
+        and input.UserInputType == Enum.UserInputType.MouseMovement)) then
+        local delta = input.Position - miniOrigin
+        if delta.Magnitude > 6 then miniMoved = true end
+        if miniMoved then layoutMini(miniInit.X.Offset + delta.X, miniInit.Y.Offset + delta.Y) end
     end
 end)
 bind(Input.InputEnded, function(input)
     if drag == input then drag = nil end
+    if miniDrag == input then
+        miniDrag = nil
+        if not miniMoved and alive then
+            compact = false
+            miniBtn.Visible = false
+            panel.Visible = true
+            fit()
+        end
+    end
 end)
 
 -- Only consider loose pickups at the root or inside an explicit fruit folder.
@@ -482,7 +521,10 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.17 • " .. short) or "RADAR v4.17"
+    title.Text = "RADAR v4.18"
+    miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
+    miniBtn.TextSize = count > 0 and 13 or 18
+    miniStroke.Color = count > 0 and amber or mint
     summary.Text = short
     if reloading or hopping or time() < statusHoldUntil then return end
     status.TextColor3 = muted
@@ -835,7 +877,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.17 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.18 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
