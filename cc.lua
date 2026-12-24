@@ -20,6 +20,9 @@ local Settings = {
     espPlayers = true,
     espFilter = "All",
     espHideSafe = false,
+    pvpAim = false,
+    pvpFilter = "Enemy",
+    pvpRange = 600,
     retryAfter = 12,
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
 }
@@ -86,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.39", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.40", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -106,12 +109,13 @@ local function tabBtn(name, label, x, w)
     b.TextXAlignment = Enum.TextXAlignment.Center
     return b
 end
-local tabFruit = tabBtn("TabFruit", "Trái", 12, 62)
-local tabEsp = tabBtn("TabEsp", "ESP", 78, 62)
-local tabFarm = tabBtn("TabFarm", "Farm", 144, 62)
-local tabMove = tabBtn("TabMove", "Chỉ số", 210, 66)
-local tabServer = tabBtn("TabServer", "Server", 280, 62)
-local tabInfo = tabBtn("TabInfo", "Info", 346, 62)
+local tabFruit = tabBtn("TabFruit", "Trái", 12, 54)
+local tabEsp = tabBtn("TabEsp", "ESP", 69, 48)
+local tabFarm = tabBtn("TabFarm", "Farm", 120, 52)
+local tabPvp = tabBtn("TabPvp", "PvP", 175, 48)
+local tabMove = tabBtn("TabMove", "Chỉ số", 226, 62)
+local tabServer = tabBtn("TabServer", "Server", 291, 60)
+local tabInfo = tabBtn("TabInfo", "Info", 354, 54)
 
 local function makePage(name)
     return make("Frame", panel, {
@@ -122,6 +126,7 @@ end
 local pageFruit = makePage("PageFruit")
 local pageEsp = makePage("PageEsp")
 local pageFarm = makePage("PageFarm")
+local pagePvp = makePage("PagePvp")
 local pageMove = makePage("PageMove")
 local pageServer = makePage("PageServer")
 local pageInfo = makePage("PageInfo")
@@ -185,6 +190,19 @@ farmCard.TextTruncate = Enum.TextTruncate.None
 round(farmCard, 9)
 make("UIPadding", farmCard, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8)})
 
+local pvp = {}
+pvp.aimBtn, pvp.paintAim = toggle(pagePvp, "PvpAim", "Ghim kẻ địch", 0, 0, 194)
+pvp.fltBtn, pvp.paintFlt = toggle(pagePvp, "PvpFlt", "Lọc mục tiêu", 0, 52, 194, 72)
+pvp.rngBtn, pvp.paintRng = toggle(pagePvp, "PvpRng", "Tầm ghim", 0, 104, 194, 72)
+pvp.card = text(pagePvp, "PvpCard", "Ghim: TẮT\nChiêu dùng bừa sẽ tự khóa mục tiêu gần nhất.", 202, 0, 194, 148, 11, light)
+pvp.card.BackgroundTransparency = 0
+pvp.card.BackgroundColor3 = card
+pvp.card.TextYAlignment = Enum.TextYAlignment.Top
+pvp.card.TextWrapped = true
+pvp.card.TextTruncate = Enum.TextTruncate.None
+round(pvp.card, 9)
+make("UIPadding", pvp.card, {PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8)})
+
 local speedBtn, paintSpeed = toggle(pageMove, "Speed", "Tốc chạy", 0, 0, 194, 78)
 local infJumpBtn, paintInfJump = toggle(pageMove, "InfJump", "Nhảy vô hạn", 0, 52, 194)
 local jumpBtn, paintJump = toggle(pageMove, "Jump", "Nhảy cao", 0, 104, 194, 72)
@@ -231,6 +249,7 @@ local tabs = {
     {btn = tabFruit, page = pageFruit},
     {btn = tabEsp, page = pageEsp},
     {btn = tabFarm, page = pageFarm},
+    {btn = tabPvp, page = pagePvp},
     {btn = tabMove, page = pageMove},
     {btn = tabServer, page = pageServer},
     {btn = tabInfo, page = pageInfo},
@@ -659,7 +678,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.39"
+    title.Text = "RADAR v4.40"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -706,6 +725,9 @@ if type(readfile) == "function" then
         local v15 = raw:match("espflt=(%a+)")
         local v16 = raw:match("espsafe=([01])")
         local v17 = raw:match("kaura=([01])")
+        local v18 = raw:match("pvpaim=([01])")
+        local v19 = raw:match("pvpflt=(%a+)")
+        local v20 = raw:match("pvprng=(%d+)")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
@@ -723,15 +745,19 @@ if type(readfile) == "function" then
         if v15 == "All" or v15 == "Enemy" or v15 == "Pvp" then Settings.espFilter = v15 end
         if v16 then Settings.espHideSafe = (v16 == "1") end
         if v17 then Settings.killAura = (v17 == "1") end
+        if v18 then Settings.pvpAim = (v18 == "1") end
+        if v19 == "All" or v19 == "Enemy" or v19 == "Pvp" then Settings.pvpFilter = v19 end
+        if v20 then local n = tonumber(v20); if n == 300 or n == 600 or n == 1000 then Settings.pvpRange = n end end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvpflt=%s\npvprng=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
             Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.longRange and 1 or 0, Settings.attackTarget,
             Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.walkWater and 1 or 0,
-            Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0, Settings.killAura and 1 or 0))
+            Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0, Settings.killAura and 1 or 0,
+            Settings.pvpAim and 1 or 0, Settings.pvpFilter, Settings.pvpRange))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -1044,7 +1070,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.39 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.40 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1242,10 +1268,16 @@ local function drawEspOpts()
     paintEspFilter(true, fltNames[Settings.espFilter], Settings.espFilter == "Pvp" and coral or (Settings.espFilter == "Enemy" and amber or mint))
     paintSafeHide(Settings.espHideSafe)
 end
+pvp.draw = function()
+    pvp.paintAim(Settings.pvpAim)
+    pvp.paintFlt(true, fltNames[Settings.pvpFilter], Settings.pvpFilter == "Pvp" and coral or (Settings.pvpFilter == "Enemy" and amber or mint))
+    pvp.paintRng(true, tostring(Settings.pvpRange) .. " st", mint)
+end
 drawHopMode()
 drawFarmOpts()
 drawMoveOpts()
 drawEspOpts()
+pvp.draw()
 syncAutoLoad(true)
 local function joinMarines()
     if not alive or not Settings.autoMarine then return end
@@ -1571,6 +1603,133 @@ bind(Run.Heartbeat, function()
     if wb and wb:IsA("BasePart") then
         local can = root.Position.Y > wb.Position.Y - 2
         if wb.CanCollide ~= can then wb.CanCollide = can end
+    end
+end)
+pvp.state = env.FruitRadarAimState or {alive = true, on = false, part = nil}
+env.FruitRadarAimState = pvp.state
+pvp.state.alive = true
+pvp.state.on = Settings.pvpAim
+pvp.state.part = nil
+pvp.hl = make("Highlight", gui, {
+    Name = "PvpLockHL", FillColor = coral, OutlineColor = Color3.new(1, 1, 1),
+    FillTransparency = 0.72, OutlineTransparency = 0.15, Enabled = false,
+})
+pvp.mouse = player:GetMouse()
+pvp.hookOk = type(hookmetamethod) == "function" and type(getnamecallmethod) == "function"
+if pvp.hookOk and not env.FruitRadarAimHooked then
+    env.FruitRadarAimHooked = true
+    local isCaller = type(checkcaller) == "function" and checkcaller or function() return false end
+    local oldIdx, oldNc
+    oldIdx = hookmetamethod(game, "__index", function(self, k)
+        local st = env.FruitRadarAimState
+        if st and st.alive and st.on and st.part and st.part.Parent and not isCaller() and self == pvp.mouse then
+            if k == "Hit" then return CFrame.new(st.part.Position) end
+            if k == "Target" then return st.part end
+        end
+        return oldIdx(self, k)
+    end)
+    oldNc = hookmetamethod(game, "__namecall", function(self, ...)
+        local st = env.FruitRadarAimState
+        local m = getnamecallmethod()
+        if st and st.alive and st.on and st.part and st.part.Parent and not isCaller() and (m == "FireServer" or m == "InvokeServer") then
+            if typeof(self) == "Instance" and (self:IsA("RemoteEvent") or self:IsA("RemoteFunction")) then
+                local n = self.Name
+                if n ~= "CommF_" and n ~= "__ServerBrowser" and n ~= "RE/RegisterHit" and n ~= "RE/RegisterAttack" and not n:match("Teleport") then
+                    local args = {...}
+                    local changed = false
+                    for i = 1, #args do
+                        local tv = typeof(args[i])
+                        if tv == "Vector3" then
+                            args[i] = st.part.Position
+                            changed = true
+                        elseif tv == "CFrame" then
+                            args[i] = CFrame.new(st.part.Position)
+                            changed = true
+                        end
+                    end
+                    if changed then return oldNc(self, table.unpack(args)) end
+                end
+            end
+        end
+        return oldNc(self, ...)
+    end)
+end
+bind(pvp.aimBtn.Activated, function()
+    Settings.pvpAim = not Settings.pvpAim
+    pvp.state.on = Settings.pvpAim
+    if not Settings.pvpAim then pvp.state.part = nil; pvp.hl.Enabled = false end
+    pvp.draw()
+    saveCfg()
+    setNotice(Settings.pvpAim and "Đã bật Ghim kẻ địch" or "Đã tắt Ghim kẻ địch", Settings.pvpAim and mint or muted, 3)
+end)
+bind(pvp.fltBtn.Activated, function()
+    Settings.pvpFilter = Settings.pvpFilter == "Enemy" and "Pvp" or (Settings.pvpFilter == "Pvp" and "All" or "Enemy")
+    pvp.draw()
+    saveCfg()
+    setNotice("Lọc PvP: " .. fltNames[Settings.pvpFilter], mint, 3)
+end)
+bind(pvp.rngBtn.Activated, function()
+    Settings.pvpRange = Settings.pvpRange == 300 and 600 or (Settings.pvpRange == 600 and 1000 or 300)
+    pvp.draw()
+    saveCfg()
+    setNotice("Tầm ghim: " .. tostring(Settings.pvpRange) .. " st", mint, 3)
+end)
+bind(gui.Destroying, function()
+    pvp.state.alive = false
+    pvp.state.on = false
+    pvp.state.part = nil
+    pvp.hl.Enabled = false
+end)
+task.spawn(function()
+    while alive do
+        task.wait(0.12)
+        if not alive then break end
+        pvp.state.on = Settings.pvpAim
+        if not Settings.pvpAim then
+            pvp.state.part = nil
+            pvp.hl.Enabled = false
+            pvp.card.Text = string.format("Ghim: TẮT\nHook: %s\nChiêu dùng bừa sẽ tự khóa kẻ địch gần nhất.", pvp.hookOk and "OK" or "Thiếu hookmetamethod")
+            pvp.card.TextColor3 = muted
+        else
+            local _, root = actor()
+            local bestP, bestPlr, bestD = nil, nil, Settings.pvpRange
+            local myTeam = player.Team and player.Team.Name or ""
+            if root then
+                for _, plr in ipairs(Players:GetPlayers()) do
+                    if plr ~= player then
+                        local ch = plr.Character
+                        local hm = ch and ch:FindFirstChildOfClass("Humanoid")
+                        local rt = ch and ch:FindFirstChild("HumanoidRootPart")
+                        if hm and hm.Health > 0 and rt then
+                            local tm = plr.Team and plr.Team.Name or ""
+                            local sameMarine = (myTeam == "Marines" and tm == "Marines")
+                            local safe = plr:GetAttribute("InSafeZone") == true
+                            local noPvp = plr:GetAttribute("PvpDisabled") == true
+                            local ok = not safe
+                            if ok and Settings.pvpFilter == "Enemy" and sameMarine then ok = false end
+                            if ok and Settings.pvpFilter == "Pvp" and (sameMarine or noPvp) then ok = false end
+                            if ok then
+                                local d = (rt.Position - root.Position).Magnitude
+                                if d < bestD then bestD, bestP, bestPlr = d, rt, plr end
+                            end
+                        end
+                    end
+                end
+            end
+            pvp.state.part = bestP
+            if bestP and bestPlr then
+                pvp.hl.Adornee = bestPlr.Character
+                pvp.hl.Enabled = true
+                local hm = bestPlr.Character:FindFirstChildOfClass("Humanoid")
+                pvp.card.Text = string.format("Đang ghim: %s\nKhoảng cách: %d m\nHP: %d/%d • Hook: %s",
+                    bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0, pvp.hookOk and "OK" or "Mouse")
+                pvp.card.TextColor3 = mint
+            else
+                pvp.hl.Enabled = false
+                pvp.card.Text = string.format("Ghim: BẬT (chưa thấy địch <= %d st)\nHook: %s", Settings.pvpRange, pvp.hookOk and "OK" or "Thiếu")
+                pvp.card.TextColor3 = amber
+            end
+        end
     end
 end)
 local function getNetAttack()
