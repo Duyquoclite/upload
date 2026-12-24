@@ -9,7 +9,7 @@ local Settings = {
     hopDelay = 15,
     fastAttack = false,
     bringMob = false,
-    attackRange = 100,
+    longRange = true,
     attackTarget = "Enemies",
     speedMode = 0,
     jumpMode = 0,
@@ -85,7 +85,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.28", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.29", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -172,7 +172,7 @@ make("UIPadding", espCard, {PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(
 
 local fastBtn, paintFast = toggle(pageFarm, "FastAtk", "Fast Attack", 0, 0, 194)
 local bringMobBtn, paintBringMob = toggle(pageFarm, "BringMob", "Gom quái gần", 0, 52, 194)
-local rangeBtn, paintRange = toggle(pageFarm, "Range", "Tầm đánh", 0, 104, 194, 68)
+local rangeBtn, paintRange = toggle(pageFarm, "Range", "Đánh xa", 0, 104, 194)
 local targetBtn, paintTarget = toggle(pageFarm, "Target", "Mục tiêu", 202, 0, 194, 76)
 
 local farmCard = text(pageFarm, "FarmCard", "Vũ khí: ...\nTrong tầm: 0\nTầm: 65 studs", 202, 52, 194, 96, 12, mint)
@@ -657,7 +657,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.28"
+    title.Text = "RADAR v4.29"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -693,7 +693,7 @@ if type(readfile) == "function" then
         local v4 = raw:match("hopmode=(%a+)")
         local v5 = raw:match("fast=([01])")
         local v6 = raw:match("bringmob=([01])")
-        local v7 = raw:match("range=(%d+)")
+        local v7 = raw:match("rngon=([01])")
         local v8 = raw:match("target=(%a+)")
         local v9 = raw:match("spd=(%d)")
         local v10 = raw:match("jp=(%d)")
@@ -709,10 +709,7 @@ if type(readfile) == "function" then
         if v4 == "Asc" or v4 == "Desc" then Settings.hopMode = v4 end
         if v5 then Settings.fastAttack = (v5 == "1") end
         if v6 then Settings.bringMob = (v6 == "1") end
-        if v7 then
-            local rn = tonumber(v7)
-            if rn and rn >= 100 and rn <= 1000 and rn % 100 == 0 then Settings.attackRange = rn end
-        end
+        if v7 then Settings.longRange = (v7 == "1") end
         if v8 == "Enemies" or v8 == "All" then Settings.attackTarget = v8 end
         if v9 then local n = tonumber(v9); if n and n >= 0 and n <= 2 then Settings.speedMode = n end end
         if v10 then local n = tonumber(v10); if n and n >= 0 and n <= 2 then Settings.jumpMode = n end end
@@ -726,9 +723,9 @@ if type(readfile) == "function" then
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrange=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nfly=%d\nespp=%d\nespflt=%s\nespsafe=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nfly=%d\nespp=%d\nespflt=%s\nespsafe=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
-            Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.attackRange, Settings.attackTarget,
+            Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.longRange and 1 or 0, Settings.attackTarget,
             Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.flyMode,
             Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0))
     end
@@ -1040,7 +1037,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.28 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.29 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1215,7 +1212,7 @@ local function drawHopMode()
     paintHopMode(true, rnd and "Ngẫu nhiên" or "Ít người", rnd and mint or amber)
 end
 local function drawFarmOpts()
-    paintRange(true, tostring(Settings.attackRange) .. " st", mint)
+    paintRange(Settings.longRange)
     local all = Settings.attackTarget == "All"
     paintTarget(true, all and "Quái+Ng" or "Quái", all and amber or mint)
 end
@@ -1332,14 +1329,11 @@ bind(bringMobBtn.Activated, function()
     saveCfg()
     setNotice(Settings.bringMob and "Đã bật Gom quái gần" or "Đã tắt Gom quái", Settings.bringMob and mint or muted, 3)
 end)
-local rangeSteps = {100, 200, 300, 400, 500, 600, 700, 800, 900, 1000}
 bind(rangeBtn.Activated, function()
-    local idx = 1
-    for i, v in ipairs(rangeSteps) do if v == Settings.attackRange then idx = i break end end
-    Settings.attackRange = rangeSteps[(idx % #rangeSteps) + 1]
+    Settings.longRange = not Settings.longRange
     drawFarmOpts()
     saveCfg()
-    setNotice("Tầm đánh: " .. Settings.attackRange .. " studs", mint, 3)
+    setNotice(Settings.longRange and "Đã bật Đánh xa (65 st)" or "Đã tắt Đánh xa (20 st)", Settings.longRange and mint or muted, 3)
 end)
 bind(espPlyBtn.Activated, function()
     Settings.espPlayers = not Settings.espPlayers
@@ -1513,7 +1507,7 @@ local function collectTargets(root)
                 local tp = m:FindFirstChild("Head") or m:FindFirstChild("HumanoidRootPart")
                 if h and h.Health > 0 and tp and tp:IsA("BasePart") then
                     local d = (tp.Position - root.Position).Magnitude
-                    if d <= Settings.attackRange then
+                    if d <= (Settings.longRange and 65 or 20) then
                         hits[#hits + 1] = {m = m, p = tp, d = d}
                     end
                 end
@@ -1529,7 +1523,7 @@ local function bringNearbyMobs(root)
     local en = workspace:FindFirstChild("Enemies")
     if not en then return end
     if type(sethiddenproperty) == "function" then pcall(sethiddenproperty, player, "SimulationRadius", 1e9) end
-    local bestM, bestP, bestD = nil, nil, Settings.attackRange + 150
+    local bestM, bestP, bestD = nil, nil, (Settings.longRange and 65 or 20) + 180
     for _, m in ipairs(en:GetChildren()) do
         local h = m:FindFirstChildOfClass("Humanoid")
         local p = m:FindFirstChild("HumanoidRootPart")
@@ -1597,8 +1591,8 @@ while alive and gui.Parent == playerGui do
         updateUptime()
         local char = player.Character
         local tool = char and char:FindFirstChildOfClass("Tool")
-        farmCard.Text = string.format("Vũ khí: %s\nTrong tầm: %d\nTầm: %d studs",
-            tool and tool.Name or "Chưa cầm", inRangeCount, Settings.attackRange)
+        farmCard.Text = string.format("Vũ khí: %s\nTrong tầm: %d\nĐánh xa: %s (%d st)",
+            tool and tool.Name or "Chưa cầm", inRangeCount, Settings.longRange and "BẬT" or "TẮT", Settings.longRange and 65 or 20)
         infoCard.Text = string.format("PlaceId: %s  •  Players: %d\nJobId: %s\nPhe: %s  •  Trái: %d",
             tostring(game.PlaceId), #Players:GetPlayers(), tostring(game.JobId),
             player.Team and player.Team.Name or "Chưa chọn", countFruits())
