@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.73", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.74", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -433,6 +433,7 @@ local function mark(item, entry, distance, targeted)
     entry.label.TextColor3 = targeted and amber or mint
 end
 
+local watchers = {}
 local function register(item)
     if not alive then return end
     local part = fruitPart(item)
@@ -440,15 +441,34 @@ local function register(item)
     local prev = fruits[item]
     if prev and prev.part == part then return end
     if prev then forgetLabel(prev) end
-    fruits[item] = {part = part, retryAt = 0}
+    fruits[item] = {part = part, retryAt = 0, tries = 0}
+    if watchers.bring then
+        local hum, root = actor()
+        if hum and root and not hum.Sit and not hum.PlatformStand then
+            watchers.bring(item, root)
+        end
+    end
 end
 
 -- Maintain the index even while both toggles are off.
-local watchers = {}
 local function added(item)
     register(item)
-    if not fruits[item] and item.Name:lower():find("fruit",1,true) then
-        task.delay(1, register, item)
+    if not fruits[item] and item.Name:lower():find("fruit", 1, true) then
+        local conn
+        local function tryReg()
+            if not alive or fruits[item] or not item.Parent then
+                if conn then conn:Disconnect(); conn = nil end
+                return
+            end
+            register(item)
+            if fruits[item] and conn then conn:Disconnect(); conn = nil end
+        end
+        conn = item.ChildAdded:Connect(function() task.defer(tryReg) end)
+        task.delay(0.15, tryReg)
+        task.delay(1.5, function()
+            tryReg()
+            if conn then conn:Disconnect(); conn = nil end
+        end)
     end
 end
 local function observe(item)
@@ -550,26 +570,31 @@ local function storeFruits()
     end)
 end
 local function bringFruit(item, root)
+    if bringing then return end
     local entry = fruits[item]
     if not entry then return end
     bringing = true
-    entry.retryAt = time() + Settings.retryAfter
+    entry.tries = (entry.tries or 0) + 1
+    entry.retryAt = time() + (entry.tries < 4 and 0.4 or Settings.retryAfter)
     task.spawn(function()
+        if not entry.part.Anchored then
+            pcall(function() entry.part.CanCollide = false; entry.part.CFrame = root.CFrame end)
+        end
         local tt = item:FindFirstChildWhichIsA("TouchTransmitter", true)
         local tp = (tt and tt.Parent and tt.Parent:IsA("BasePart")) and tt.Parent or entry.part
         if type(firetouchinterest) == "function" then
             pcall(firetouchinterest, root, tp, 0)
-            task.wait(0.05)
+            task.wait()
             pcall(firetouchinterest, root, tp, 1)
-        end
-        if not entry.part.Anchored then
-            pcall(function() entry.part.CanCollide = false; entry.part.CFrame = root.CFrame end)
         end
         if type(fireproximityprompt) == "function" then
             local pr = item:FindFirstChildWhichIsA("ProximityPrompt", true)
             if pr and pr.Enabled then pcall(fireproximityprompt, pr) end
         end
-        task.wait(0.35)
+        for _ = 1, 8 do
+            if not alive or fruitPart(item) ~= entry.part then break end
+            task.wait(0.03)
+        end
         if alive then
             if fruitPart(item) ~= entry.part then
                 setNotice("Đã thu trái: " .. item.Name, mint, 4)
@@ -582,6 +607,7 @@ local function bringFruit(item, root)
         bringing = false
     end)
 end
+watchers.bring = bringFruit
 
 local sky, coral = rgb(110, 195, 255), rgb(255, 95, 105)
 local plyEsp, plyHp, plyHit = {}, {}, {}
@@ -709,7 +735,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.73"
+    title.Text = "RADAR v4.74"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1111,7 +1137,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.73 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.74 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
