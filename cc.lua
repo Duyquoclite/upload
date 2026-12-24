@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.70", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.71", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -686,7 +686,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.70"
+    title.Text = "RADAR v4.71"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1088,7 +1088,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.70 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.71 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -1510,14 +1510,7 @@ pvp.tagTxt.TextStrokeTransparency = 0.25
 pvp.mouse = player:GetMouse()
 pvp.state.mouse = pvp.mouse
 env.PvpMouseV3 = pvp.mouse
-pvp.pingSec = 0.08
 pvp.aimPos = function(p)
-    local v = p.AssemblyLinearVelocity
-    local spd = v.Magnitude
-    if spd > 2 and spd < 650 then
-        local lead = math.clamp((pvp.pingSec or 0.08) + 0.035, 0.04, 0.20)
-        return p.Position + v * lead
-    end
     return p.Position
 end
 pvp.hookOk = type(hookmetamethod) == "function" and type(getnamecallmethod) == "function"
@@ -1800,8 +1793,39 @@ end
 if player.Character then watchCharTools(player.Character) end
 bind(player.CharacterAdded, watchCharTools)
 pvp.nextUi = 0
-pvp.lastD = -1
-pvp.scan = function(withUi)
+pvp.nextPool = 0
+pvp.pool = {}
+pvp.refreshPool = function()
+    local pool = {}
+    local myTeam = player.Team and player.Team.Name or ""
+    local myCrew = player:GetAttribute("Crew")
+    local mainGui = playerGui:FindFirstChild("Main")
+    local alliesCont = mainGui and mainGui:FindFirstChild("Allies")
+    alliesCont = alliesCont and alliesCont:FindFirstChild("Container")
+    for _, plr in ipairs(Players:GetPlayers()) do
+        if plr ~= player then
+            local ch = plr.Character
+            local hm = ch and ch:FindFirstChildOfClass("Humanoid")
+            local rt = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso") or ch:FindFirstChild("Head"))
+            if hm and hm.Health > 0 and rt then
+                local tm = plr.Team and plr.Team.Name or ""
+                local sameMarine = (myTeam == "Marines" and tm == "Marines")
+                local sameCrew = (type(myCrew) == "string" and myCrew ~= "" and plr:GetAttribute("Crew") == myCrew)
+                local inAllyUi = (alliesCont and alliesCont:FindFirstChild(plr.Name) ~= nil)
+                local isAlly = sameMarine or sameCrew or inAllyUi
+                local safe = (plr:GetAttribute("InSafeZone") == true) or (ch:GetAttribute("InSafeZone") == true)
+                local noPvp = (plr:GetAttribute("PvpDisabled") == true) or (ch:GetAttribute("PvpDisabled") == true)
+                if not isAlly and not safe and not noPvp then
+                    pool[#pool + 1] = {plr = plr, hm = hm, rt = rt}
+                end
+            end
+        end
+    end
+    pvp.pool = pool
+end
+pcall(function() Run:UnbindFromRenderStep("__RdrAim") end)
+Run:BindToRenderStep("__RdrAim", Enum.RenderPriority.Camera.Value, function()
+    if not alive then return end
     local now = time()
     pvp.state.on = Settings.pvpAim
     if not Settings.pvpAim then
@@ -1812,8 +1836,8 @@ pvp.scan = function(withUi)
             pvp.tag.Adornee = nil
             pvp.tag.Enabled = false
         end
-        if withUi and now >= pvp.nextUi then
-            pvp.nextUi = now + 0.15
+        if now >= pvp.nextUi then
+            pvp.nextUi = now + 0.2
             pvp.card.Text = string.format("Ghim: TẮT\nHook: %s\nChiêu dùng bừa sẽ tự khóa kẻ địch gần nhất.", pvp.hookOk and "OK" or "Thiếu hookmetamethod")
             pvp.card.TextColor3 = muted
         end
@@ -1824,64 +1848,43 @@ pvp.scan = function(withUi)
     pvp.state.root = root
     pvp.state.myPos = root and root.Position or nil
     pvp.state.cam = workspace.CurrentCamera
+    if now >= pvp.nextPool then
+        pvp.nextPool = now + 0.25
+        pvp.refreshPool()
+    end
     local bestP, bestPlr, bestD = nil, nil, Settings.pvpRange
-    local myTeam = player.Team and player.Team.Name or ""
-    local myCrew = player:GetAttribute("Crew")
-    local mainGui = playerGui:FindFirstChild("Main")
-    local alliesCont = mainGui and mainGui:FindFirstChild("Allies")
-    alliesCont = alliesCont and alliesCont:FindFirstChild("Container")
     if root then
-        for _, plr in ipairs(Players:GetPlayers()) do
-            if plr ~= player then
-                local ch = plr.Character
-                local hm = ch and ch:FindFirstChildOfClass("Humanoid")
-                local rt = ch and (ch:FindFirstChild("HumanoidRootPart") or ch:FindFirstChild("UpperTorso") or ch:FindFirstChild("Torso") or ch:FindFirstChild("Head"))
-                if hm and hm.Health > 0 and rt then
-                    local tm = plr.Team and plr.Team.Name or ""
-                    local sameMarine = (myTeam == "Marines" and tm == "Marines")
-                    local sameCrew = (type(myCrew) == "string" and myCrew ~= "" and plr:GetAttribute("Crew") == myCrew)
-                    local inAllyUi = (alliesCont and alliesCont:FindFirstChild(plr.Name) ~= nil)
-                    local isAlly = sameMarine or sameCrew or inAllyUi
-                    local safe = (plr:GetAttribute("InSafeZone") == true) or (ch:GetAttribute("InSafeZone") == true)
-                    local noPvp = (plr:GetAttribute("PvpDisabled") == true) or (ch:GetAttribute("PvpDisabled") == true)
-                    if not isAlly and not safe and not noPvp then
-                        local d = (rt.Position - root.Position).Magnitude
-                        if d < bestD then bestD, bestP, bestPlr = d, rt, plr end
-                    end
-                end
+        local myPos = root.Position
+        for _, it in ipairs(pvp.pool) do
+            local rt, hm = it.rt, it.hm
+            if rt and rt.Parent and hm and hm.Health > 0 then
+                local d = (rt.Position - myPos).Magnitude
+                if d < bestD then bestD, bestP, bestPlr = d, rt, it.plr end
             end
         end
     end
     pvp.state.part = bestP
-    syncTool(pvp.state.char)
-    if not withUi then return end
+    local mpv = pvp.state.mpVal
+    if mpv and bestP then pcall(function() mpv.Value = pvp.aimPos(bestP) end) end
     if bestP and bestPlr then
         if pvp.tag.Adornee ~= bestP then pvp.tag.Adornee = bestP end
         if not pvp.tag.Enabled then pvp.tag.Enabled = true end
-        local dInt = math.floor(bestD + 0.5)
-        if dInt ~= pvp.lastD or now >= pvp.nextUi then
-            pvp.lastD = dInt
-            pvp.nextUi = now + 0.08
-            local hm = bestPlr.Character:FindFirstChildOfClass("Humanoid")
+        if now >= pvp.nextUi then
+            pvp.nextUi = now + 0.15
+            local hm = bestPlr.Character and bestPlr.Character:FindFirstChildOfClass("Humanoid")
             pvp.card.Text = string.format("Đang ghim: %s (%dm)\nHP: %d/%d • Cam: %s\n%s",
-                bestPlr.Name, dInt, hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0,
+                bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0,
                 camNames[Settings.pvpCam], pvp.lastCall ~= "" and pvp.lastCall or ("Hook: " .. (pvp.hookOk and "OK" or "Thiếu")))
             pvp.card.TextColor3 = mint
         end
     else
-        pvp.lastD = -1
         if pvp.tag.Enabled then pvp.tag.Enabled = false; pvp.tag.Adornee = nil end
         if now >= pvp.nextUi then
-            pvp.nextUi = now + 0.12
+            pvp.nextUi = now + 0.15
             pvp.card.Text = string.format("Ghim: BẬT (chưa thấy địch <= %dm)\nHook: %s", Settings.pvpRange, pvp.hookOk and "OK" or "Thiếu")
             pvp.card.TextColor3 = amber
         end
     end
-end
-pcall(function() Run:UnbindFromRenderStep("__RdrAim") end)
-Run:BindToRenderStep("__RdrAim", Enum.RenderPriority.Camera.Value, function()
-    if not alive then return end
-    pvp.scan(true)
 end)
 pcall(function() Run:UnbindFromRenderStep("__RdrCam") end)
 Run:BindToRenderStep("__RdrCam", Enum.RenderPriority.Camera.Value + 1, function()
@@ -1894,26 +1897,6 @@ Run:BindToRenderStep("__RdrCam", Enum.RenderPriority.Camera.Value + 1, function(
     end
     local cam = workspace.CurrentCamera
     if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, pvp.aimPos(p)) end
-end)
-bind(Run.RenderStepped, function()
-    if not alive or not Settings.espPlayers then return end
-    local _, root = actor()
-    if not root then return end
-    local myPos = root.Position
-    for _, e in pairs(plyEsp) do
-        local hrp = e.hrp
-        if hrp and hrp.Parent and e.l2 then
-            local d = math.floor((hrp.Position - myPos).Magnitude + 0.5)
-            if d ~= e.lastD then
-                e.lastD = d
-                e.l2.Text = string.format("%d/%d (%d%%) • %dm • %s", e.hp or 0, e.mhp or 1, e.pct or 0, d, e.loc or "?")
-            end
-        end
-    end
-end)
-bind(Run.Heartbeat, function()
-    if not alive or not Settings.pvpAim then return end
-    pvp.scan(false)
 end)
 bind(gui.Destroying, function()
     if pvpToolConn then pvpToolConn:Disconnect() pvpToolConn = nil end
@@ -2048,17 +2031,12 @@ while alive and gui.Parent == playerGui do
         local tool = char and char:FindFirstChildOfClass("Tool")
         farmCard.Text = string.format("Vũ khí: %s • Tầm: %d st\nTrong tầm: %d",
             tool and tool.Name or "Chưa cầm", Settings.longRange and 65 or 20, inRangeCount)
-        pcall(function()
-            local dp = game:GetService("Stats").Network.ServerStatsItem["Data Ping"]
-            local ms = dp and tonumber(dp:GetValue())
-            if ms and ms > 0 then pvp.pingSec = math.clamp(ms / 1000, 0.02, 0.20) end
-        end)
         infoCard.Text = string.format("PlaceId: %s  •  Players: %d\nJobId: %s\nPhe: %s  •  Trái: %d",
             tostring(game.PlaceId), #Players:GetPlayers(), tostring(game.JobId),
             player.Team and player.Team.Name or "Chưa chọn", countFruits())
         nextClock = time() + 1
     end
     refresh()
-    task.wait(0.5)
+    task.wait(0.2)
 end
 shutdown()
