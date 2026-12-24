@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.43", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.44", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -678,7 +678,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.43"
+    title.Text = "RADAR v4.44"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1070,7 +1070,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.43 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.44 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1618,13 +1618,27 @@ pvp.tagTxt = text(pvp.tag, "Lbl", "[GHIM]", 0, 0, 72, 20, 11, coral)
 pvp.tagTxt.Font = Enum.Font.GothamBold
 pvp.tagTxt.TextXAlignment = Enum.TextXAlignment.Center
 pvp.tagTxt.TextStrokeTransparency = 0.25
+pvp.mouse = player:GetMouse()
+env.FruitRadarAimMouse = pvp.mouse
 pvp.hookOk = type(hookmetamethod) == "function" and type(getnamecallmethod) == "function"
 pvp.installHook = function()
     if not pvp.hookOk or env.FruitRadarAimHooked then return end
     env.FruitRadarAimHooked = true
     local isCaller = type(checkcaller) == "function" and checkcaller or function() return false end
     local wrap = type(newcclosure) == "function" and newcclosure or function(f) return f end
-    local oldNc
+    local oldIdx, oldNc
+    oldIdx = hookmetamethod(game, "__index", wrap(function(self, k)
+        if k == "Hit" or k == "Target" then
+            local st = env.FruitRadarAimState
+            if st and st.alive and st.on then
+                local p = st.part
+                if p and p.Parent and rawequal(self, env.FruitRadarAimMouse) and not isCaller() then
+                    return k == "Hit" and CFrame.new(p.Position) or p
+                end
+            end
+        end
+        return oldIdx(self, k)
+    end))
     oldNc = hookmetamethod(game, "__namecall", wrap(function(self, ...)
         local st = env.FruitRadarAimState
         if not st or not st.alive or not st.on then return oldNc(self, ...) end
@@ -1635,10 +1649,13 @@ pvp.installHook = function()
         if typeof(self) == "Instance" then
             local cn = self.ClassName
             if cn == "RemoteEvent" or cn == "RemoteFunction" then
+                local n = self.Name
                 local ch = player.Character
                 local p1 = self.Parent
                 local p2 = p1 and p1.Parent
-                if ch and (p1 == ch or p2 == ch) then
+                local isTool = ch and (p1 == ch or p2 == ch)
+                local isSkill = isTool or n == "CommE" or (p1 and p1.Name == "Net" and n ~= "RE/RegisterHit" and n ~= "RE/RegisterAttack")
+                if isSkill and n ~= "CommF_" and n ~= "__ServerBrowser" and not n:match("Teleport") then
                     local argc = select("#", ...)
                     local args = {...}
                     local changed = false
