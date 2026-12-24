@@ -88,7 +88,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.47", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.48", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -580,6 +580,10 @@ bind(Players.PlayerRemoving, function(plr)
 end)
 local function updatePlayerESP(myRoot)
     local myTeam = player.Team and player.Team.Name or ""
+    local myCrew = player:GetAttribute("Crew")
+    local mg = playerGui:FindFirstChild("Main")
+    local ac = mg and mg:FindFirstChild("Allies")
+    ac = ac and ac:FindFirstChild("Container")
     local pvpOn, allyN, enemyN, rows = 0, 0, 0, {}
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr ~= player then
@@ -587,6 +591,7 @@ local function updatePlayerESP(myRoot)
             local isMarine = tm == "Marines"
             local isPirate = tm == "Pirates"
             local sameMarine = myTeam == "Marines" and isMarine
+            local isAlly = sameMarine or (type(myCrew) == "string" and myCrew ~= "" and plr:GetAttribute("Crew") == myCrew) or (ac and ac:FindFirstChild(plr.Name) ~= nil)
             local sameTeam = myTeam ~= "" and tm == myTeam
             local pvpOff = plr:GetAttribute("PvpDisabled") == true
             local inSafe = plr:GetAttribute("InSafeZone") == true
@@ -607,21 +612,21 @@ local function updatePlayerESP(myRoot)
                 or (tonumber(plr:GetAttribute("CombatTimer") or plr:GetAttribute("DangerTimer") or 0) or 0) > 0
                 or (plyHit[plr] ~= nil and time() < plyHit[plr])
             local dist = (myRoot and hrp) and (hrp.Position - myRoot.Position).Magnitude or nil
-            if sameMarine then allyN = allyN + 1 elseif tm ~= "" then enemyN = enemyN + 1 end
-            if not pvpOff and not inSafe and not sameMarine then pvpOn = pvpOn + 1 end
+            if isAlly then allyN = allyN + 1 elseif tm ~= "" then enemyN = enemyN + 1 end
+            if not pvpOff and not inSafe and not isAlly then pvpOn = pvpOn + 1 end
             local pheTag = isMarine and "HQ" or (isPirate and "HT" or "?")
-            local stateTag = sameMarine and "Đồng minh" or (inCombat and "ĐangPvP" or (inSafe and "SafeZone" or (pvpOff and "PvP TẮT" or "PvP BẬT")))
-            local col = inCombat and rgb(255, 65, 165) or (sameMarine and sky or (pvpOff and mint or (inSafe and amber or coral)))
+            local stateTag = isAlly and "Đồng minh" or (inCombat and "ĐangPvP" or (inSafe and "SafeZone" or (pvpOff and "PvP TẮT" or "PvP BẬT")))
+            local col = isAlly and sky or (inCombat and rgb(255, 65, 165) or (pvpOff and mint or (inSafe and amber or coral)))
             rows[#rows + 1] = {
                 d = dist or 999999,
                 txt = string.format("%s [%s|%s] %d%% %s %s", plr.Name:sub(1, 9), pheTag,
-                    inCombat and "Đánh" or (stateTag == "PvP BẬT" and "PvP" or (sameMarine and "ĐM" or "No")),
+                    isAlly and "ĐM" or (inCombat and "Đánh" or (stateTag == "PvP BẬT" and "PvP" or "No")),
                     math.floor(hp * 100 / mhp), dist and meters(dist) or "?", loc:sub(1, 10)),
             }
             local show = Settings.espPlayers and hrp and h and h.Health > 0
             if show and Settings.espHideSafe and inSafe then show = false end
             if show and Settings.espFilter == "Enemy" and sameTeam then show = false end
-            if show and Settings.espFilter == "Pvp" and (pvpOff or inSafe or sameMarine) then show = false end
+            if show and Settings.espFilter == "Pvp" and (pvpOff or inSafe or isAlly) then show = false end
             if show then
                 local e = plyEsp[plr]
                 if not e or e.hrp ~= hrp then
@@ -642,7 +647,7 @@ local function updatePlayerESP(myRoot)
                     e = {tag = tag, l1 = l1, l2 = l2, hrp = hrp}
                     plyEsp[plr] = e
                 end
-                local stShort = inCombat and "ĐangPvP!" or (sameMarine and "ĐM" or (inSafe and "Safe" or (pvpOff and "NoPvP" or "PvP")))
+                local stShort = isAlly and "ĐM" or (inCombat and "ĐangPvP!" or (inSafe and "Safe" or (pvpOff and "NoPvP" or "PvP")))
                 e.l1.TextColor3 = col
                 e.l1.Text = string.format("[%s|%s] %s (%s)", pheTag, stShort, plr.Name, tostring(lv))
                 e.l2.Text = string.format("%d/%d (%d%%) • %s • %s", hp, mhp, math.floor(hp * 100 / mhp), dist and meters(dist) or "?", loc)
@@ -683,7 +688,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.47"
+    title.Text = "RADAR v4.48"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1073,7 +1078,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.47 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.48 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
