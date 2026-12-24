@@ -15,6 +15,7 @@ local Settings = {
     jumpMode = 0,
     infJump = false,
     fastDash = false,
+    flyMode = 0,
     retryAfter = 12,
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
 }
@@ -81,7 +82,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.20", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.21", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -168,14 +169,15 @@ local speedBtn, paintSpeed = toggle(pageMove, "Speed", "Tốc chạy", 0, 0, 194
 local infJumpBtn, paintInfJump = toggle(pageMove, "InfJump", "Nhảy vô hạn", 0, 52, 194)
 local jumpBtn, paintJump = toggle(pageMove, "Jump", "Nhảy cao", 0, 104, 194, 72)
 local dashBtn, paintDash = toggle(pageMove, "Dash", "Lướt siêu nhanh", 202, 0, 194)
+local flyBtn, paintFly = toggle(pageMove, "Fly", "Bay nhanh", 202, 52, 194, 66)
 
-local moveCard = text(pageMove, "MoveCard", "Tốc: Mặc định\nNhảy: Mặc định\nLướt: Mặc định", 202, 52, 194, 96, 12, mint)
+local moveCard = text(pageMove, "MoveCard", "Tốc: TẮT • Bay: TẮT\nNhảy: TẮT • Lướt: TẮT", 202, 104, 194, 44, 11, mint)
 moveCard.BackgroundTransparency = 0
 moveCard.BackgroundColor3 = card
 moveCard.TextWrapped = true
 moveCard.TextTruncate = Enum.TextTruncate.None
 round(moveCard, 9)
-make("UIPadding", moveCard, {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10)})
+make("UIPadding", moveCard, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8)})
 
 local loadBtn, paintAutoLoad = toggle(pageServer, "AutoLoad", "Auto load menu", 0, 0, 194)
 local marineBtn, paintMarine = toggle(pageServer, "AutoMarine", "Auto Hải Quân", 0, 52, 194)
@@ -542,7 +544,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.20"
+    title.Text = "RADAR v4.21"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -584,6 +586,7 @@ if type(readfile) == "function" then
         local v10 = raw:match("jp=(%d)")
         local v11 = raw:match("infj=([01])")
         local v12 = raw:match("fdash=([01])")
+        local v13 = raw:match("fly=(%d)")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
@@ -599,14 +602,15 @@ if type(readfile) == "function" then
         if v10 then local n = tonumber(v10); if n and n >= 0 and n <= 2 then Settings.jumpMode = n end end
         if v11 then Settings.infJump = (v11 == "1") end
         if v12 then Settings.fastDash = (v12 == "1") end
+        if v13 then local n = tonumber(v13); if n and n >= 0 and n <= 2 then Settings.flyMode = n end end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrange=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrange=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nfly=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
             Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.attackRange, Settings.attackTarget,
-            Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0))
+            Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.flyMode))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -915,7 +919,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.20 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.21 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1096,14 +1100,16 @@ local function drawFarmOpts()
 end
 local spdNames = {[0] = "TẮT", [1] = "Thỏ V4", [2] = "Siêu nhanh"}
 local jmpNames = {[0] = "TẮT", [1] = "Cao", [2] = "Siêu cao"}
+local flyNames = {[0] = "TẮT", [1] = "200", [2] = "350"}
 local function drawMoveOpts()
     paintSpeed(Settings.speedMode > 0, spdNames[Settings.speedMode], Settings.speedMode == 2 and amber or (Settings.speedMode == 1 and mint or edge))
     paintJump(Settings.jumpMode > 0, jmpNames[Settings.jumpMode], Settings.jumpMode == 2 and amber or (Settings.jumpMode == 1 and mint or edge))
+    paintFly(Settings.flyMode > 0, flyNames[Settings.flyMode], Settings.flyMode == 2 and amber or (Settings.flyMode == 1 and mint or edge))
     paintInfJump(Settings.infJump)
     paintDash(Settings.fastDash)
-    moveCard.Text = string.format("Tốc: %s\nNhảy: %s (%s)\nLướt: %s",
-        spdNames[Settings.speedMode], jmpNames[Settings.jumpMode], Settings.infJump and "Vô hạn" or "Thường",
-        Settings.fastDash and "Siêu nhanh" or "Mặc định")
+    moveCard.Text = string.format("Tốc: %s • Bay: %s\nNhảy: %s (%s) • Lướt: %s",
+        spdNames[Settings.speedMode], flyNames[Settings.flyMode], jmpNames[Settings.jumpMode],
+        Settings.infJump and "VH" or "T", Settings.fastDash and "BẬT" or "TẮT")
 end
 drawHopMode()
 drawFarmOpts()
@@ -1245,6 +1251,29 @@ bind(dashBtn.Activated, function()
     saveCfg()
     setNotice(Settings.fastDash and "Đã bật Lướt siêu nhanh" or "Đã tắt Lướt siêu nhanh", Settings.fastDash and mint or muted, 3)
 end)
+bind(flyBtn.Activated, function()
+    Settings.flyMode = (Settings.flyMode + 1) % 3
+    drawMoveOpts()
+    saveCfg()
+    setNotice("Bay nhanh: " .. flyNames[Settings.flyMode], Settings.flyMode > 0 and mint or muted, 3)
+end)
+local dashUntil, dashCd, dashDir = 0, 0, Vector3.zero
+local function triggerDash(hum, root)
+    local now = time()
+    if now < dashCd then return end
+    dashCd = now + 0.28
+    dashUntil = now + 0.2
+    local mv = hum.MoveDirection
+    local lv = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
+    dashDir = mv.Magnitude > 0.05 and mv.Unit or (lv.Magnitude > 0.05 and lv.Unit or Vector3.new(0, 0, -1))
+end
+bind(Input.InputBegan, function(inp, gp)
+    if gp or not alive or not Settings.fastDash then return end
+    if inp.KeyCode == Enum.KeyCode.Q then
+        local hum, root = actor()
+        if hum and root and not hum.Sit then triggerDash(hum, root) end
+    end
+end)
 bind(Input.JumpRequest, function()
     if not alive or not Settings.infJump then return end
     local hum, root = actor()
@@ -1256,14 +1285,32 @@ bind(Input.JumpRequest, function()
 end)
 bind(Run.Heartbeat, function(dt)
     if not alive then return end
-    if Settings.speedMode == 0 and Settings.jumpMode == 0 and not Settings.fastDash then return end
+    if Settings.speedMode == 0 and Settings.jumpMode == 0 and not Settings.fastDash and Settings.flyMode == 0 then return end
     local hum, root = actor()
     if not hum or not root then return end
-    if Settings.speedMode > 0 and not hum.Sit then
-        local tgt = Settings.speedMode == 1 and 110 or 175
-        pcall(function() hum.WalkSpeed = tgt end)
-        if hum.MoveDirection.Magnitude > 0 and hum.WalkSpeed < tgt - 5 then
-            root.CFrame = root.CFrame + hum.MoveDirection * ((tgt - hum.WalkSpeed) * dt)
+    local dtc = math.min(dt, 0.05)
+    if Settings.flyMode > 0 and not hum.Sit then
+        local fspd = Settings.flyMode == 1 and 200 or 350
+        local cam = workspace.CurrentCamera
+        local move = Vector3.zero
+        if hum.MoveDirection.Magnitude > 0.05 and cam then
+            local cf = cam.CFrame
+            local fwd = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+            local fDot = fwd.Magnitude > 0.01 and hum.MoveDirection.Unit:Dot(fwd.Unit) or 0
+            move = Vector3.new(hum.MoveDirection.X, cf.LookVector.Y * fDot, hum.MoveDirection.Z)
+        end
+        if Input:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0, 1, 0) end
+        if Input:IsKeyDown(Enum.KeyCode.LeftControl) or Input:IsKeyDown(Enum.KeyCode.C) then move = move - Vector3.new(0, 1, 0) end
+        root.AssemblyLinearVelocity = Vector3.zero
+        if move.Magnitude > 0.01 then
+            root.CFrame = root.CFrame + move.Unit * (fspd * dtc)
+        end
+    elseif Settings.speedMode > 0 and not hum.Sit then
+        local ws = Settings.speedMode == 1 and 75 or 100
+        local extra = Settings.speedMode == 1 and 100 or 260
+        pcall(function() hum.WalkSpeed = ws end)
+        if hum.MoveDirection.Magnitude > 0.05 then
+            root.CFrame = root.CFrame + hum.MoveDirection * (extra * dtc)
         end
     end
     if Settings.jumpMode > 0 then
@@ -1271,25 +1318,30 @@ bind(Run.Heartbeat, function(dt)
         pcall(function() hum.UseJumpPower = true; hum.JumpPower = jv end)
     end
     if Settings.fastDash and not hum.Sit then
+        local hv = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
+        if hv.Magnitude > 44 and time() >= dashCd then
+            triggerDash(hum, root)
+        end
         for _, ch in ipairs(root:GetChildren()) do
             if ch:IsA("BodyVelocity") then
                 local v = ch.Velocity
                 local h = Vector3.new(v.X, 0, v.Z)
-                if h.Magnitude > 25 and h.Magnitude < 185 then
-                    ch.Velocity = h.Unit * 195 + Vector3.new(0, v.Y, 0)
+                if h.Magnitude > 20 then
+                    ch.Velocity = h.Unit * 280 + Vector3.new(0, v.Y, 0)
                 end
             elseif ch:IsA("LinearVelocity") then
                 local v = ch.VectorVelocity
                 local h = Vector3.new(v.X, 0, v.Z)
-                if h.Magnitude > 25 and h.Magnitude < 185 then
-                    ch.VectorVelocity = h.Unit * 195 + Vector3.new(0, v.Y, 0)
+                if h.Magnitude > 20 then
+                    ch.VectorVelocity = h.Unit * 280 + Vector3.new(0, v.Y, 0)
                 end
             end
         end
-        local ch = player.Character
-        if ch then
-            if ch:GetAttribute("DashCooldown") then ch:SetAttribute("DashCooldown", 0) end
+        if time() < dashUntil and dashDir.Magnitude > 0.05 then
+            root.CFrame = root.CFrame + dashDir * (280 * dtc)
         end
+        local ch = player.Character
+        if ch and ch:GetAttribute("DashCooldown") then ch:SetAttribute("DashCooldown", 0) end
     end
 end)
 local function getNetAttack()
