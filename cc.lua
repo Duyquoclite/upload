@@ -72,14 +72,15 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.15", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.16", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
-local reload = text(panel, "Reload", "↻", 298, 6, 32, 32, 18, mint, true)
-local fold = text(panel, "Fold", "−", 336, 6, 32, 32, 21, light, true)
-local close = text(panel, "Close", "×", 374, 6, 32, 32, 21, light, true)
+local reload = text(panel, "Reload", "UP", 298, 6, 32, 32, 12, mint, true)
+local fold = text(panel, "Fold", "-", 336, 6, 32, 32, 20, light, true)
+local close = text(panel, "Close", "x", 374, 6, 32, 32, 18, light, true)
 copyBtn.Font = Enum.Font.GothamBold
+reload.Font = Enum.Font.GothamBold
 copyBtn.TextXAlignment = Enum.TextXAlignment.Center
 reload.TextXAlignment = Enum.TextXAlignment.Center
 fold.TextXAlignment = Enum.TextXAlignment.Center
@@ -161,7 +162,7 @@ round(infoCard, 9)
 make("UIPadding", infoCard, {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 12)})
 
 local cpBtn2 = text(pageInfo, "Copy2", "Copy Debug Log (CP)", 0, 104, 194, 44, 13, amber, true)
-local rlBtn2 = text(pageInfo, "Reload2", "Cập nhật Script (↻)", 202, 104, 194, 44, 13, mint, true)
+local rlBtn2 = text(pageInfo, "Reload2", "Cập nhật Script", 202, 104, 194, 44, 13, mint, true)
 cpBtn2.Font, cpBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 
@@ -233,7 +234,7 @@ layout(gui.AbsoluteSize.X - 434, 18)
 bind(gui:GetPropertyChangedSignal("AbsoluteSize"), fit)
 bind(fold.Activated, function()
     compact = not compact
-    fold.Text = compact and "+" or "−"
+    fold.Text = compact and "+" or "-"
     fit()
 end)
 local drag, origin, initial
@@ -461,7 +462,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.15 • " .. short) or "RADAR v4.15"
+    title.Text = compact and ("v4.16 • " .. short) or "RADAR v4.16"
     summary.Text = short
     if reloading or hopping or time() < statusHoldUntil then return end
     status.TextColor3 = muted
@@ -768,7 +769,7 @@ bind(lowBtn2.Activated, function() startHop("Asc") end)
 local function doReload()
     if reloading or hopping or not alive then return end
     reloading = true
-    reload.Text = "…"
+    reload.Text = "..."
     setNotice("Đang cập nhật script...", amber, 15)
     task.spawn(function()
         local url = SCRIPT_URL .. "?t=" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
@@ -780,13 +781,13 @@ local function doReload()
         local src = httpGet(url, false)
         if not alive then return end
         if type(src) ~= "string" or #src == 0 then
-            reloading, reload.Text = false, "↻"
+            reloading, reload.Text = false, "UP"
             setNotice("Lỗi tải bản mới", amber, 4)
             return
         end
         local fn, err = loadstring(src)
         if type(fn) ~= "function" then
-            reloading, reload.Text = false, "↻"
+            reloading, reload.Text = false, "UP"
             setNotice("Lỗi biên dịch script", amber, 4)
             warn("Fruit Radar reload:", err)
             return
@@ -802,7 +803,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.15 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.16 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
