@@ -86,7 +86,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.31", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.32", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -659,7 +659,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.31"
+    title.Text = "RADAR v4.32"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1044,7 +1044,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.31 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.32 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1425,8 +1425,8 @@ local dashUntil, dashCd, dashDir = 0, 0, Vector3.zero
 local function triggerDash(hum, root)
     local now = time()
     if now < dashCd then return end
-    dashCd = now + 0.26
-    dashUntil = now + 0.24
+    dashCd = now + 0.25
+    dashUntil = now + 0.16
     local mv = hum.MoveDirection
     local lv = Vector3.new(root.CFrame.LookVector.X, 0, root.CFrame.LookVector.Z)
     dashDir = mv.Magnitude > 0.05 and mv.Unit or (lv.Magnitude > 0.05 and lv.Unit or Vector3.new(0, 0, -1))
@@ -1468,8 +1468,8 @@ bind(Run.Heartbeat, function(dt)
     if root.Anchored or hum.PlatformStand or hum.Sit or hum.WalkSpeed <= 2 then return end
     local dtc = math.min(dt, 0.05)
     if Settings.speedMode > 0 then
-        local ws = Settings.speedMode == 1 and 95 or 120
-        local extra = Settings.speedMode == 1 and 180 or 420
+        local ws = Settings.speedMode == 1 and 75 or 90
+        local extra = Settings.speedMode == 1 and 65 or 125
         if hum.WalkSpeed ~= ws then pcall(function() hum.WalkSpeed = ws end) end
         if hum.MoveDirection.Magnitude > 0.05 then
             root.CFrame = root.CFrame + hum.MoveDirection * (extra * dtc)
@@ -1485,18 +1485,18 @@ bind(Run.Heartbeat, function(dt)
                 local v = ch.Velocity
                 local h = Vector3.new(v.X, 0, v.Z)
                 if h.Magnitude > 20 then
-                    ch.Velocity = h.Unit * 450 + Vector3.new(0, v.Y, 0)
+                    ch.Velocity = h.Unit * 240 + Vector3.new(0, v.Y, 0)
                 end
             elseif ch:IsA("LinearVelocity") then
                 local v = ch.VectorVelocity
                 local h = Vector3.new(v.X, 0, v.Z)
                 if h.Magnitude > 20 then
-                    ch.VectorVelocity = h.Unit * 450 + Vector3.new(0, v.Y, 0)
+                    ch.VectorVelocity = h.Unit * 240 + Vector3.new(0, v.Y, 0)
                 end
             end
         end
         if time() < dashUntil and dashDir.Magnitude > 0.05 then
-            root.CFrame = root.CFrame + dashDir * (460 * dtc)
+            root.CFrame = root.CFrame + dashDir * (240 * dtc)
         end
         local ch = player.Character
         if ch and ch:GetAttribute("DashCooldown") then ch:SetAttribute("DashCooldown", 0) end
