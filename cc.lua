@@ -11,6 +11,10 @@ local Settings = {
     bringMob = false,
     attackRange = 65,
     attackTarget = "Enemies",
+    speedMode = 0,
+    jumpMode = 0,
+    infJump = false,
+    fastDash = false,
     retryAfter = 12,
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
 }
@@ -18,6 +22,7 @@ local Settings = {
 if not game:IsLoaded() then game.Loaded:Wait() end
 local Players = game:GetService("Players")
 local Input = game:GetService("UserInputService")
+local Run = game:GetService("RunService")
 local Http = game:GetService("HttpService")
 local Teleport = game:GetService("TeleportService")
 local Gui = game:GetService("GuiService")
@@ -76,7 +81,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.18", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.19", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -96,10 +101,11 @@ local function tabBtn(name, label, x, w)
     b.TextXAlignment = Enum.TextXAlignment.Center
     return b
 end
-local tabFruit = tabBtn("TabFruit", "Trái", 12, 95)
-local tabFarm = tabBtn("TabFarm", "Farm", 112, 95)
-local tabServer = tabBtn("TabServer", "Server", 212, 95)
-local tabInfo = tabBtn("TabInfo", "Thông tin", 312, 96)
+local tabFruit = tabBtn("TabFruit", "Trái", 12, 74)
+local tabFarm = tabBtn("TabFarm", "Farm", 91, 74)
+local tabMove = tabBtn("TabMove", "Chỉ số", 170, 80)
+local tabServer = tabBtn("TabServer", "Server", 255, 74)
+local tabInfo = tabBtn("TabInfo", "Info", 334, 74)
 
 local function makePage(name)
     return make("Frame", panel, {
@@ -109,6 +115,7 @@ local function makePage(name)
 end
 local pageFruit = makePage("PageFruit")
 local pageFarm = makePage("PageFarm")
+local pageMove = makePage("PageMove")
 local pageServer = makePage("PageServer")
 local pageInfo = makePage("PageInfo")
 
@@ -157,6 +164,19 @@ farmCard.TextTruncate = Enum.TextTruncate.None
 round(farmCard, 9)
 make("UIPadding", farmCard, {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10)})
 
+local speedBtn, paintSpeed = toggle(pageMove, "Speed", "Tốc chạy", 0, 0, 194, 78)
+local infJumpBtn, paintInfJump = toggle(pageMove, "InfJump", "Nhảy vô hạn", 0, 52, 194)
+local jumpBtn, paintJump = toggle(pageMove, "Jump", "Nhảy cao", 0, 104, 194, 72)
+local dashBtn, paintDash = toggle(pageMove, "Dash", "Lướt siêu nhanh", 202, 0, 194)
+
+local moveCard = text(pageMove, "MoveCard", "Tốc: Mặc định\nNhảy: Mặc định\nLướt: Mặc định", 202, 52, 194, 96, 12, mint)
+moveCard.BackgroundTransparency = 0
+moveCard.BackgroundColor3 = card
+moveCard.TextWrapped = true
+moveCard.TextTruncate = Enum.TextTruncate.None
+round(moveCard, 9)
+make("UIPadding", moveCard, {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10)})
+
 local loadBtn, paintAutoLoad = toggle(pageServer, "AutoLoad", "Auto load menu", 0, 0, 194)
 local marineBtn, paintMarine = toggle(pageServer, "AutoMarine", "Auto Hải Quân", 0, 52, 194)
 local uptime = text(pageServer, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 202, 0, 194, 96, 12, mint)
@@ -188,6 +208,7 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
 local tabs = {
     {btn = tabFruit, page = pageFruit},
     {btn = tabFarm, page = pageFarm},
+    {btn = tabMove, page = pageMove},
     {btn = tabServer, page = pageServer},
     {btn = tabInfo, page = pageInfo},
 }
@@ -521,7 +542,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.18"
+    title.Text = "RADAR v4.19"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -559,6 +580,10 @@ if type(readfile) == "function" then
         local v6 = raw:match("bringmob=([01])")
         local v7 = raw:match("range=(%d+)")
         local v8 = raw:match("target=(%a+)")
+        local v9 = raw:match("spd=(%d)")
+        local v10 = raw:match("jp=(%d)")
+        local v11 = raw:match("infj=([01])")
+        local v12 = raw:match("fdash=([01])")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
@@ -570,13 +595,18 @@ if type(readfile) == "function" then
             if rn == 50 or rn == 65 or rn == 85 or rn == 120 then Settings.attackRange = rn end
         end
         if v8 == "Enemies" or v8 == "All" then Settings.attackTarget = v8 end
+        if v9 then local n = tonumber(v9); if n and n >= 0 and n <= 2 then Settings.speedMode = n end end
+        if v10 then local n = tonumber(v10); if n and n >= 0 and n <= 2 then Settings.jumpMode = n end end
+        if v11 then Settings.infJump = (v11 == "1") end
+        if v12 then Settings.fastDash = (v12 == "1") end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrange=%d\ntarget=%s",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrange=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
-            Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.attackRange, Settings.attackTarget))
+            Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.attackRange, Settings.attackTarget,
+            Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -877,7 +907,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.18 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.19 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1056,8 +1086,20 @@ local function drawFarmOpts()
     local all = Settings.attackTarget == "All"
     paintTarget(true, all and "Quái+Ng" or "Quái", all and amber or mint)
 end
+local spdNames = {[0] = "TẮT", [1] = "Thỏ V4", [2] = "Siêu nhanh"}
+local jmpNames = {[0] = "TẮT", [1] = "Cao", [2] = "Siêu cao"}
+local function drawMoveOpts()
+    paintSpeed(Settings.speedMode > 0, spdNames[Settings.speedMode], Settings.speedMode == 2 and amber or (Settings.speedMode == 1 and mint or edge))
+    paintJump(Settings.jumpMode > 0, jmpNames[Settings.jumpMode], Settings.jumpMode == 2 and amber or (Settings.jumpMode == 1 and mint or edge))
+    paintInfJump(Settings.infJump)
+    paintDash(Settings.fastDash)
+    moveCard.Text = string.format("Tốc: %s\nNhảy: %s (%s)\nLướt: %s",
+        spdNames[Settings.speedMode], jmpNames[Settings.jumpMode], Settings.infJump and "Vô hạn" or "Thường",
+        Settings.fastDash and "Siêu nhanh" or "Mặc định")
+end
 drawHopMode()
 drawFarmOpts()
+drawMoveOpts()
 syncAutoLoad(true)
 local function joinMarines()
     if not alive or not Settings.autoMarine then return end
@@ -1162,6 +1204,85 @@ bind(targetBtn.Activated, function()
     drawFarmOpts()
     saveCfg()
     setNotice("Mục tiêu: " .. (Settings.attackTarget == "All" and "Quái + Người" or "Chỉ Quái"), mint, 3)
+end)
+bind(speedBtn.Activated, function()
+    Settings.speedMode = (Settings.speedMode + 1) % 3
+    drawMoveOpts()
+    saveCfg()
+    if Settings.speedMode == 0 then
+        local h = actor()
+        if h then pcall(function() h.WalkSpeed = 16 end) end
+    end
+    setNotice("Tốc chạy: " .. spdNames[Settings.speedMode], mint, 3)
+end)
+bind(jumpBtn.Activated, function()
+    Settings.jumpMode = (Settings.jumpMode + 1) % 3
+    drawMoveOpts()
+    saveCfg()
+    if Settings.jumpMode == 0 then
+        local h = actor()
+        if h then pcall(function() h.JumpPower = 50 end) end
+    end
+    setNotice("Nhảy: " .. jmpNames[Settings.jumpMode], mint, 3)
+end)
+bind(infJumpBtn.Activated, function()
+    Settings.infJump = not Settings.infJump
+    drawMoveOpts()
+    saveCfg()
+    setNotice(Settings.infJump and "Đã bật Nhảy vô hạn" or "Đã tắt Nhảy vô hạn", Settings.infJump and mint or muted, 3)
+end)
+bind(dashBtn.Activated, function()
+    Settings.fastDash = not Settings.fastDash
+    drawMoveOpts()
+    saveCfg()
+    setNotice(Settings.fastDash and "Đã bật Lướt siêu nhanh" or "Đã tắt Lướt siêu nhanh", Settings.fastDash and mint or muted, 3)
+end)
+bind(Input.JumpRequest, function()
+    if not alive or not Settings.infJump then return end
+    local hum, root = actor()
+    if not hum or not root then return end
+    local jv = Settings.jumpMode == 2 and 165 or (Settings.jumpMode == 1 and 105 or 55)
+    hum:ChangeState(Enum.HumanoidStateType.Jumping)
+    local v = root.AssemblyLinearVelocity
+    root.AssemblyLinearVelocity = Vector3.new(v.X, math.max(v.Y, jv), v.Z)
+end)
+bind(Run.Heartbeat, function(dt)
+    if not alive then return end
+    if Settings.speedMode == 0 and Settings.jumpMode == 0 and not Settings.fastDash then return end
+    local hum, root = actor()
+    if not hum or not root then return end
+    if Settings.speedMode > 0 and not hum.Sit then
+        local tgt = Settings.speedMode == 1 and 110 or 175
+        pcall(function() hum.WalkSpeed = tgt end)
+        if hum.MoveDirection.Magnitude > 0 and hum.WalkSpeed < tgt - 5 then
+            root.CFrame = root.CFrame + hum.MoveDirection * ((tgt - hum.WalkSpeed) * dt)
+        end
+    end
+    if Settings.jumpMode > 0 then
+        local jv = Settings.jumpMode == 1 and 105 or 165
+        pcall(function() hum.UseJumpPower = true; hum.JumpPower = jv end)
+    end
+    if Settings.fastDash and not hum.Sit then
+        for _, ch in ipairs(root:GetChildren()) do
+            if ch:IsA("BodyVelocity") then
+                local v = ch.Velocity
+                local h = Vector3.new(v.X, 0, v.Z)
+                if h.Magnitude > 25 and h.Magnitude < 185 then
+                    ch.Velocity = h.Unit * 195 + Vector3.new(0, v.Y, 0)
+                end
+            elseif ch:IsA("LinearVelocity") then
+                local v = ch.VectorVelocity
+                local h = Vector3.new(v.X, 0, v.Z)
+                if h.Magnitude > 25 and h.Magnitude < 185 then
+                    ch.VectorVelocity = h.Unit * 195 + Vector3.new(0, v.Y, 0)
+                end
+            end
+        end
+        local ch = player.Character
+        if ch then
+            if ch:GetAttribute("DashCooldown") then ch:SetAttribute("DashCooldown", 0) end
+        end
+    end
 end)
 local function getNetAttack()
     local rs = game:GetService("ReplicatedStorage")
