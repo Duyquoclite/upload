@@ -81,7 +81,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.19", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.20", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -542,7 +542,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.19"
+    title.Text = "RADAR v4.20"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -627,8 +627,12 @@ local function get(u)
         if o and type(res) == "table" and tonumber(res.StatusCode) == 200 then return res.Body end
     end
 end
-local a = get("https://api.github.com/repos/Duyquoclite/upload/commits/main?_=" .. os.time())
-local sha = a and a:match('"sha"%s*:%s*"([0-9a-f]+)"')
+local a = get("https://github.com/Duyquoclite/upload/commits/main.atom?_=" .. os.time())
+local sha = a and a:match("Commit/([0-9a-f]+)")
+if not sha then
+    local j = get("https://api.github.com/repos/Duyquoclite/upload/commits/main?_=" .. os.time())
+    sha = j and j:match('"sha"%s*:%s*"([0-9a-f]+)"')
+end
 local src = get(sha and ("https://raw.githubusercontent.com/Duyquoclite/upload/" .. sha .. "/cc.lua") or ("https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua?t=" .. os.time()))
 local fn = type(src) == "string" and #src > 0 and loadstring(src)
 if type(fn) == "function" then task.spawn(fn) end
@@ -877,8 +881,12 @@ local function doReload()
     setNotice("Đang cập nhật script...", amber, 15)
     task.spawn(function()
         local url = SCRIPT_URL .. "?t=" .. tostring(os.time()) .. "_" .. tostring(math.random(1000, 9999))
-        local api = httpGet("https://api.github.com/repos/Duyquoclite/upload/commits/main?_=" .. tostring(os.time()), false)
-        local sha = api and api:match('"sha"%s*:%s*"([0-9a-f]+)"')
+        local atom = httpGet("https://github.com/Duyquoclite/upload/commits/main.atom?_=" .. tostring(os.time()), false)
+        local sha = atom and atom:match("Commit/([0-9a-f]+)")
+        if not sha then
+            local api = httpGet("https://api.github.com/repos/Duyquoclite/upload/commits/main?_=" .. tostring(os.time()), false)
+            sha = api and api:match('"sha"%s*:%s*"([0-9a-f]+)"')
+        end
         if sha then
             url = "https://raw.githubusercontent.com/Duyquoclite/upload/" .. sha .. "/cc.lua"
         end
@@ -907,7 +915,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.19 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.20 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
