@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.61", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.62", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -683,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.61"
+    title.Text = "RADAR v4.62"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1073,182 +1073,34 @@ end
 bind(reload.Activated, doReload)
 bind(rlBtn2.Activated, doReload)
 local function doCopy()
-    local rs, lgt, ssv = game:GetService("ReplicatedStorage"), game:GetService("Lighting"), game:GetService("SoundService")
-    local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
-    local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
+    local rs, st = game:GetService("ReplicatedStorage"), game:GetService("Stats")
+    local ping = 0
+    pcall(function()
+        local dp = st.Network.ServerStatsItem["Data Ping"]
+        if dp then ping = tonumber(dp:GetValue()) or 0 end
+    end)
     local out = {
-        string.format("v4.61 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
-        string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
-        string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
-        string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
+        string.format("v4.62 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("PvP aim=%s cam=%s range=%d target=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none"),
     }
-    local function push(t, lim, s) if #t < lim then t[#t + 1] = s end end
-    local kw = {"time","age","uptime","start","boot","born","creat","epoch","tick","clock","date","elaps","init","stamp","since","server","cycle","chest","moon","fist","chalice","timer","reset","spawn","durat"}
-    local ag = {"uptime","serverage","serveruptime","age","elapsed","servertime","boottime","borntime","starttime","createdat"}
-    local function hasL(l, list)
-        for i = 1, #list do if l:find(list[i], 1, true) then return true end end
-        return false
-    end
-    local function has(s, list) return hasL(s:lower(), list) end
-    local function isTs(v) return type(v) == "number" and v == v and v >= eNow - 2592000 and v <= eNow - 10 end
-    local stNet = {}
-    pcall(function()
-        local net = st:FindFirstChild("Network")
-        local si = net and net:FindFirstChild("ServerStatsItem")
-        if si then
-            for _, c in ipairs(si:GetChildren()) do
-                local okV, v = pcall(function() return c:GetValueString() end)
-                push(stNet, 20, c.Name .. "=" .. (okV and tostring(v) or "?"))
-            end
-        end
-    end)
-    if #stNet > 0 then out[#out + 1] = "STATS " .. table.concat(stNet, " | ") end
-    pcall(function()
-        local ls = game:GetService("LogService"):GetLogHistory()
-        out[#out + 1] = "LOGS count=" .. tostring(#ls)
-        for i = 1, math.min(5, #ls) do
-            local e = ls[i]
-            out[#out + 1] = string.format("LOG[%d] ts=%.2f %s", i, tonumber(e.timestamp) or 0, tostring(e.message):gsub("[\r\n]+", " "):sub(1, 64))
-        end
-    end)
-    local function listNames(inst, lim)
-        local r = {}
-        if inst then
-            for _, c in ipairs(inst:GetChildren()) do
-                if #r >= lim then break end
-                r[#r + 1] = c.Name .. "(" .. c.ClassName:sub(1, 3) .. ")"
-            end
-        end
-        return r
-    end
-    out[#out + 1] = "RS " .. table.concat(listNames(rs, 30), ",")
-    out[#out + 1] = "REM " .. table.concat(listNames(rs:FindFirstChild("Remotes"), 25), ",")
-    out[#out + 1] = "WO " .. table.concat(listNames(workspace:FindFirstChild("_WorldOrigin"), 25), ",")
-    local sbInst = findSB()
-    out[#out + 1] = "SB " .. (sbInst and sbInst:GetFullName() or "NONE")
-    if sbInst then
-        pcall(function()
-            local okS, resS = pcall(sbInst.InvokeServer, sbInst, 1)
-            if not okS or type(resS) ~= "table" or next(resS) == nil then
-                okS, resS = pcall(sbInst.InvokeServer, sbInst, "get", 1)
-            end
-            if okS and type(resS) == "table" then
-                local k, v = next(resS)
-                if type(v) == "table" then
-                    local flds = {}
-                    for fk, fv in pairs(v) do flds[#flds + 1] = tostring(fk) .. "=" .. tostring(fv) end
-                    out[#out + 1] = "SB_SAMPLE " .. tostring(k) .. ": " .. table.concat(flds, ", "):sub(1, 140)
-                else
-                    out[#out + 1] = "SB_SAMPLE " .. tostring(k) .. "=" .. tostring(v)
-                end
-            end
-        end)
-    end
-    local netRem = {}
-    pcall(function()
-        for _, d in ipairs(rs:GetDescendants()) do
-            if #netRem >= 25 then break end
-            if d:IsA("RemoteFunction") or d:IsA("RemoteEvent") then
-                local dl = d.Name:lower()
-                if dl:find("server") or dl:find("browser") or dl:find("hop") or dl:find("teleport") or dl:find("time") or dl:find("age") or dl:find("uptime") then
-                    netRem[#netRem + 1] = d:GetFullName():gsub("^ReplicatedStorage%.", "")
-                end
-            end
-        end
-    end)
-    if #netRem > 0 then out[#out + 1] = "NET_REM " .. table.concat(netRem, ",") end
     pcall(function()
         local ch = player.Character
         local tl = ch and ch:FindFirstChildOfClass("Tool")
         if tl then
             local tlList = {}
-            for _, d in ipairs(tl:GetDescendants()) do
-                if #tlList >= 25 then break end
+            for _, d in ipairs(tl:GetChildren()) do
+                if #tlList >= 20 then break end
                 tlList[#tlList + 1] = d.ClassName .. ":" .. d.Name
             end
             out[#out + 1] = "TOOL " .. tl.Name .. " [" .. table.concat(tlList, ",") .. "]"
         end
-        local mods = rs:FindFirstChild("Modules")
-        local netF = mods and mods:FindFirstChild("Net")
-        if netF then out[#out + 1] = "MOD_NET " .. table.concat(listNames(netF, 35), ",") end
     end)
-    local tsHits, kwHits, gcHits = {}, {}, {}
-    local function checkKV(tag, k, v)
-        if isTs(v) then
-            push(tsHits, 40, string.format("TS %s.%s=%.2f ago=%.0fs", tag, k, v, eNow - v))
-        elseif has(k, kw) then
-            push(kwHits, 50, string.format("%s.%s=%s", tag, k, tostring(v):sub(1, 48)))
-        end
-    end
-    local function scanInst(d)
-        if d == gui or d:IsDescendantOf(gui) then return end
-        local okA, attrs = pcall(function() return d:GetAttributes() end)
-        if okA and type(attrs) == "table" then
-            local fn
-            for k, v in pairs(attrs) do
-                local ks = tostring(k)
-                if isTs(v) or has(ks, kw) then
-                    fn = fn or d:GetFullName()
-                    checkKV("A:" .. fn, ks, v)
-                end
-            end
-        end
-        if d:IsA("NumberValue") or d:IsA("IntValue") or d:IsA("DoubleConstrainedValue") or d:IsA("IntConstrainedValue") or d:IsA("StringValue") or d:IsA("BoolValue") then
-            local v, nm = d.Value, d.Name
-            if isTs(v) or has(nm, kw) then checkKV("V:" .. d:GetFullName(), nm, v) end
-        end
-    end
-    for _, svc in ipairs({workspace, rs, lgt, rf, ssv, player, playerGui}) do
-        scanInst(svc)
-        pcall(function()
-            local ds = svc:GetDescendants()
-            for i = 1, math.min(#ds, 12000) do scanInst(ds[i]) end
-        end)
-    end
-    local function scanTbl(tag, t)
-        if type(t) ~= "table" then return end
-        local ok, _ = pcall(function()
-            for k, v in pairs(t) do
-                if #gcHits >= 40 then break end
-                if type(k) == "string" and type(v) == "number" and v == v then
-                    local kl = k:lower()
-                    if isTs(v) and hasL(kl, kw) then
-                        push(gcHits, 40, string.format("GC %s.%s=%.2f ago=%.0fs", tag, k, v, eNow - v))
-                    elseif v >= 3600 and v <= 2592000 and hasL(kl, ag) then
-                        push(gcHits, 40, string.format("GC %s.%s=%.2f", tag, k, v))
-                    end
-                end
-            end
-        end)
-    end
-    if type(getrenv) == "function" then
-        pcall(function()
-            local re = getrenv()
-            scanTbl("_G", re._G)
-            scanTbl("shared", re.shared)
-        end)
-    end
-    if type(getgc) == "function" then
-        pcall(function()
-            local list, seenT = getgc(true), 0
-            for i = 1, #list do
-                local o = list[i]
-                if type(o) == "table" then
-                    seenT = seenT + 1
-                    if seenT > 15000 or #gcHits >= 40 then break end
-                    scanTbl("T" .. seenT, o)
-                end
-            end
-        end)
-    end
-    for _, blk in ipairs({tsHits, kwHits, gcHits, pvp.spy or {}}) do
-        for i = 1, #blk do out[#out + 1] = blk[i] end
-    end
+    for _, line in ipairs(pvp.spy or {}) do out[#out + 1] = line end
     local txt = table.concat(out, "\n")
     local cp = setclipboard or toclipboard or (Clipboard and Clipboard.set)
     if type(cp) == "function" then pcall(cp, txt) end
     if type(writefile) == "function" then pcall(writefile, "radar_debug.txt", txt) end
-    setNotice(string.format("Copy %d dòng (ts=%d kw=%d gc=%d)", #out, #tsHits, #kwHits, #gcHits), mint, 5)
+    setNotice(string.format("Copy %d dòng log", #out), mint, 4)
 end
 bind(copyBtn.Activated, doCopy)
 bind(cpBtn2.Activated, doCopy)
@@ -1667,7 +1519,7 @@ pvp.hookOk = type(hookmetamethod) == "function" and type(getnamecallmethod) == "
 pvp.installHook = function()
     if not pvp.hookOk then return end
     local isCaller = type(checkcaller) == "function" and checkcaller or function() return false end
-    local inIdx, inNc = false, false
+    local inIdx = false
     local function patchVec(av, ap, dir, myPos, allowDir, minD)
         if allowDir and math.abs(av.Magnitude - 1) < 0.05 and math.abs(av.Y) < 0.99 then
             return dir, true
@@ -1730,7 +1582,6 @@ pvp.installHook = function()
         return oldIdx(self, k)
     end
     env.PvpNcV3 = function(self, oldNc, ...)
-        if inNc then return oldNc(self, ...) end
         local st = env.PvpLockV3
         if not st or not st.alive or not st.on then return oldNc(self, ...) end
         local p = st.part
@@ -1810,10 +1661,7 @@ pvp.installHook = function()
                         end)
                         pcall(pushSpy, n, p1 and p1.Name or "?", args, argc, okP and changed)
                         if okP and changed then
-                            inNc = true
-                            local okNc, r1, r2 = pcall(oldNc, self, table.unpack(args, 1, argc))
-                            inNc = false
-                            if okNc then return r1, r2 end
+                            return oldNc(self, table.unpack(args, 1, argc))
                         end
                     elseif not n:match("Anim") and not n:match("Sound") and not n:match("Move") then
                         pcall(pushSpy, n, p1 and p1.Name or "?", args, argc, false)
