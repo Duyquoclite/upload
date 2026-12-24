@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.62", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.63", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -412,7 +412,7 @@ local function forgetLabel(entry)
     end
 end
 local function meters(studs)
-    return string.format("%.1f m", studs * 0.28)
+    return string.format("%dm", math.floor(studs + 0.5))
 end
 local function mark(item, entry, distance, targeted)
     if not Settings.esp then forgetLabel(entry) return end
@@ -683,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.62"
+    title.Text = "RADAR v4.63"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1080,7 +1080,7 @@ local function doCopy()
         if dp then ping = tonumber(dp:GetValue()) or 0 end
     end)
     local out = {
-        string.format("v4.62 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.63 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none"),
     }
     pcall(function()
@@ -1144,7 +1144,7 @@ local function drawEspOpts()
 end
 pvp.draw = function()
     pvp.paintAim(Settings.pvpAim)
-    pvp.paintRng(true, tostring(Settings.pvpRange) .. " st", mint)
+    pvp.paintRng(true, tostring(Settings.pvpRange) .. " m", mint)
     pvp.paintCam(Settings.pvpCam)
 end
 drawHopMode()
@@ -1808,7 +1808,7 @@ bind(Run.Heartbeat, function()
         if pvp.tag.Enabled then pvp.tag.Enabled = false; pvp.tag.Adornee = nil end
         if now >= pvp.nextUi then
             pvp.nextUi = now + 0.12
-            pvp.card.Text = string.format("Ghim: BẬT (chưa thấy địch <= %d st)\nHook: %s", Settings.pvpRange, pvp.hookOk and "OK" or "Thiếu")
+            pvp.card.Text = string.format("Ghim: BẬT (chưa thấy địch <= %dm)\nHook: %s", Settings.pvpRange, pvp.hookOk and "OK" or "Thiếu")
             pvp.card.TextColor3 = amber
         end
     end
