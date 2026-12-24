@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.55", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.56", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -683,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.55"
+    title.Text = "RADAR v4.56"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -731,7 +731,7 @@ if type(readfile) == "function" then
         local v16 = raw:match("espsafe=([01])")
         local v17 = raw:match("kaura=([01])")
         local v18 = raw:match("pvpaim=([01])")
-        local v19 = raw:match("pvpcam=([01])")
+        local v19 = raw:match("pvpcam2=([01])")
         local v20 = raw:match("pvprng=(%d+)")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
@@ -757,7 +757,7 @@ if type(readfile) == "function" then
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvpcam=%d\npvprng=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvpcam2=%d\npvprng=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
             Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.longRange and 1 or 0, Settings.attackTarget,
             Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.walkWater and 1 or 0,
@@ -828,6 +828,8 @@ local stopFn, hopConn
 local function shutdown(clearCache)
     if not alive then return end
     alive = false
+    pcall(function() Run:UnbindFromRenderStep("__RdrCam") end)
+    pcall(function() Run:UnbindFromRenderStep("__RdrSpd") end)
     if hopConn then hopConn:Disconnect() hopConn = nil end
     if env.FruitRadarStop == stopFn then env.FruitRadarStop = nil end
     if clearCache then
@@ -1075,7 +1077,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.55 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.56 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1224,7 +1226,7 @@ local function doCopy()
             end
         end)
     end
-    for _, blk in ipairs({tsHits, kwHits, gcHits}) do
+    for _, blk in ipairs({tsHits, kwHits, gcHits, pvp.spy or {}}) do
         for i = 1, #blk do out[#out + 1] = blk[i] end
     end
     local txt = table.concat(out, "\n")
@@ -1610,11 +1612,17 @@ bind(Run.Heartbeat, function()
         if wb.CanCollide ~= can then wb.CanCollide = can end
     end
 end)
-pvp.state = env.FruitRadarAimState or {alive = true, on = false, part = nil}
-env.FruitRadarAimState = pvp.state
-pvp.state.alive = true
-pvp.state.on = Settings.pvpAim
-pvp.state.part = nil
+if type(env.FruitRadarAimState) == "table" then
+    env.FruitRadarAimState.alive = false
+    env.FruitRadarAimState.on = false
+    env.FruitRadarAimState.part = nil
+end
+env.FruitRadarAimIdx = nil
+env.FruitRadarAimNc = nil
+pvp.state = {alive = true, on = Settings.pvpAim, part = nil}
+env.PvpLockV3 = pvp.state
+pvp.spy = {}
+pvp.lastCall = ""
 pvp.tag = make("BillboardGui", gui, {
     Name = "PvpLockTag", Size = offset(72, 20), StudsOffset = Vector3.new(0, 3.6, 0),
     AlwaysOnTop = true, Enabled = false,
@@ -1624,11 +1632,10 @@ pvp.tagTxt.Font = Enum.Font.GothamBold
 pvp.tagTxt.TextXAlignment = Enum.TextXAlignment.Center
 pvp.tagTxt.TextStrokeTransparency = 0.25
 pvp.mouse = player:GetMouse()
-env.FruitRadarAimMouse = pvp.mouse
+env.PvpMouseV3 = pvp.mouse
 pvp.aimPos = function(p)
     return p.Position
 end
-env.FruitRadarAimPos = pvp.aimPos
 pvp.hookOk = type(hookmetamethod) == "function" and type(getnamecallmethod) == "function"
 pvp.installHook = function()
     if not pvp.hookOk then return end
@@ -1636,23 +1643,45 @@ pvp.installHook = function()
     local function patchVec(av, ap, dir, myPos)
         if math.abs(av.Magnitude - 1) < 0.05 and math.abs(av.Y) < 0.99 then
             return dir, true
-        elseif av.Magnitude > 20 and (not myPos or (av - myPos).Magnitude >= 18) then
+        elseif av.Magnitude > 18 and (not myPos or (av - myPos).Magnitude >= 18) then
             return ap, true
         end
         return av, false
     end
-    env.FruitRadarAimIdx = function(self, k, oldIdx)
-        if k == "Hit" or k == "Target" then
-            local st = env.FruitRadarAimState
+    local function fmtArg(v)
+        local t = typeof(v)
+        if t == "string" then return '"' .. v:sub(1, 14) .. '"' end
+        if t == "Vector3" then return string.format("V3(%.0f)", v.Magnitude) end
+        if t == "CFrame" then return "CF" end
+        if t == "table" then return "Tbl" end
+        return t:sub(1, 4)
+    end
+    local function pushSpy(n, args, argc, chg)
+        local parts = {}
+        for i = 1, math.min(argc, 4) do parts[#parts + 1] = fmtArg(args[i]) end
+        local line = string.format("%s(%s)%s", n:sub(1, 18), table.concat(parts, ","), chg and "*" or "")
+        pvp.lastCall = line
+        if #pvp.spy >= 12 then table.remove(pvp.spy, 1) end
+        pvp.spy[#pvp.spy + 1] = "PVP_SPY " .. line
+    end
+    env.PvpIdxV3 = function(self, k, oldIdx)
+        if k == "Hit" or k == "Target" or k == "UnitRay" then
+            local st = env.PvpLockV3
             if st and st.alive and st.on then
                 local p = st.part
                 if p and p.Parent and not isCaller() and typeof(self) == "Instance" then
                     local cn = self.ClassName
-                    if cn == "PlayerMouse" or cn == "Mouse" or self == env.FruitRadarAimMouse then
+                    if cn == "PlayerMouse" or cn == "Mouse" or self == env.PvpMouseV3 then
                         if k == "Target" then return p end
+                        local ap = p.Position
+                        local cam = workspace.CurrentCamera
+                        if k == "UnitRay" then
+                            local o = cam and cam.CFrame.Position or ap
+                            local d = ap - o
+                            return Ray.new(o, d.Magnitude > 0.05 and d.Unit or Vector3.new(0, 0, -1))
+                        end
                         local ch = player.Character
                         local myRoot = ch and ch:FindFirstChild("HumanoidRootPart")
-                        local ap = p.Position
                         local dir = myRoot and (ap - myRoot.Position)
                         dir = (dir and dir.Magnitude > 0.05) and dir.Unit or Vector3.new(0, 0, -1)
                         return CFrame.new(ap, ap + dir)
@@ -1662,8 +1691,8 @@ pvp.installHook = function()
         end
         return oldIdx(self, k)
     end
-    env.FruitRadarAimNc = function(self, oldNc, ...)
-        local st = env.FruitRadarAimState
+    env.PvpNcV3 = function(self, oldNc, ...)
+        local st = env.PvpLockV3
         if not st or not st.alive or not st.on then return oldNc(self, ...) end
         local p = st.part
         if not p or not p.Parent or isCaller() then return oldNc(self, ...) end
@@ -1672,62 +1701,74 @@ pvp.installHook = function()
         if typeof(self) == "Instance" then
             local cn = self.ClassName
             if cn == "RemoteEvent" or cn == "RemoteFunction" then
-                local ch = player.Character
-                local p1 = self.Parent
-                local p2 = p1 and p1.Parent
-                if ch and (p1 == ch or p2 == ch) then
-                    local myRoot = ch:FindFirstChild("HumanoidRootPart")
-                    local myPos = myRoot and myRoot.Position
-                    local ap = p.Position
-                    local dir = myPos and (ap - myPos)
-                    dir = (dir and dir.Magnitude > 0.05) and dir.Unit or Vector3.new(0, 0, -1)
+                local n = self.Name
+                if n ~= "CommF_" and n ~= "__ServerBrowser" and n ~= "RE/RegisterHit" and n ~= "RE/RegisterAttack" then
+                    local ch = player.Character
+                    local p1 = self.Parent
+                    local p2 = p1 and p1.Parent
+                    local isTool = ch and (p1 == ch or p2 == ch)
+                    local isNet = p1 and p1.Name == "Net" and not n:match("Move") and not n:match("Sync") and not n:match("Anim") and not n:match("Sound") and not n:match("Pos") and not n:match("Dodge") and not n:match("Dash")
                     local argc = select("#", ...)
                     local args = {...}
-                    local changed = false
-                    for i = 1, argc do
-                        local av = args[i]
-                        local tv = typeof(av)
-                        if tv == "Vector3" then
-                            local nv, chg = patchVec(av, ap, dir, myPos)
-                            if chg then args[i] = nv; changed = true end
-                        elseif tv == "CFrame" then
-                            if not myPos or (av.Position - myPos).Magnitude >= 18 then
-                                args[i] = CFrame.new(ap, ap + dir)
-                                changed = true
-                            end
-                        elseif tv == "table" then
-                            for tk, tv2 in pairs(av) do
-                                local t2 = typeof(tv2)
-                                if t2 == "Vector3" then
-                                    local nv, chg = patchVec(tv2, ap, dir, myPos)
-                                    if chg then av[tk] = nv; changed = true end
-                                elseif t2 == "CFrame" then
-                                    if not myPos or (tv2.Position - myPos).Magnitude >= 18 then
-                                        av[tk] = CFrame.new(ap, ap + dir)
-                                        changed = true
+                    local a1 = type(args[1]) == "string" and args[1]:lower() or ""
+                    local isComm = (n == "CommE")
+                    if isComm and a1 ~= "" then
+                        for _, w in ipairs({"dodge","dash","soru","ken","buso","move","walk","jump","run","swim","fly","stance","equip","mouse"}) do
+                            if a1:find(w, 1, true) then isComm = false; break end
+                        end
+                    end
+                    if isTool or isNet or isComm then
+                        local myRoot = ch and ch:FindFirstChild("HumanoidRootPart")
+                        local myPos = myRoot and myRoot.Position
+                        local ap = p.Position
+                        local dir = myPos and (ap - myPos)
+                        dir = (dir and dir.Magnitude > 0.05) and dir.Unit or Vector3.new(0, 0, -1)
+                        local changed = false
+                        for i = 1, argc do
+                            local av = args[i]
+                            local tv = typeof(av)
+                            if tv == "Vector3" then
+                                local nv, chg = patchVec(av, ap, dir, myPos)
+                                if chg then args[i] = nv; changed = true end
+                            elseif tv == "CFrame" then
+                                if not myPos or (av.Position - myPos).Magnitude >= 18 then
+                                    args[i] = CFrame.new(ap, ap + dir)
+                                    changed = true
+                                end
+                            elseif tv == "table" then
+                                for tk, tv2 in pairs(av) do
+                                    local t2 = typeof(tv2)
+                                    if t2 == "Vector3" then
+                                        local nv, chg = patchVec(tv2, ap, dir, myPos)
+                                        if chg then av[tk] = nv; changed = true end
+                                    elseif t2 == "CFrame" then
+                                        if not myPos or (tv2.Position - myPos).Magnitude >= 18 then
+                                            av[tk] = CFrame.new(ap, ap + dir)
+                                            changed = true
+                                        end
                                     end
                                 end
                             end
                         end
+                        pcall(pushSpy, n, args, argc, changed)
+                        if changed then return oldNc(self, table.unpack(args, 1, argc)) end
                     end
-                    if changed then return oldNc(self, table.unpack(args, 1, argc)) end
                 end
             end
         end
         return oldNc(self, ...)
     end
-    if env.FruitRadarAimHookedV2 then return end
-    env.FruitRadarAimHooked = true
-    env.FruitRadarAimHookedV2 = true
+    if env.PvpHookV3 then return end
+    env.PvpHookV3 = true
     local wrap = type(newcclosure) == "function" and newcclosure or function(f) return f end
     local oldIdx, oldNc
     oldIdx = hookmetamethod(game, "__index", wrap(function(self, k)
-        local fn = env.FruitRadarAimIdx
+        local fn = env.PvpIdxV3
         if fn then return fn(self, k, oldIdx) end
         return oldIdx(self, k)
     end))
     oldNc = hookmetamethod(game, "__namecall", wrap(function(self, ...)
-        local fn = env.FruitRadarAimNc
+        local fn = env.PvpNcV3
         if fn then return fn(self, oldNc, ...) end
         return oldNc(self, ...)
     end))
@@ -1824,8 +1865,9 @@ bind(Run.Heartbeat, function()
         if now >= pvp.nextUi then
             pvp.nextUi = now + 0.12
             local hm = bestPlr.Character:FindFirstChildOfClass("Humanoid")
-            pvp.card.Text = string.format("Đang ghim: %s\nKhoảng cách: %d m\nHP: %d/%d\nHook: %s • Cam: %s",
-                bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0, pvp.hookOk and "OK" or "Thiếu", Settings.pvpCam and "BẬT" or "TẮT")
+            pvp.card.Text = string.format("Đang ghim: %s (%dm)\nHP: %d/%d • Cam: %s\n%s",
+                bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0,
+                Settings.pvpCam and "BẬT" or "TẮT", pvp.lastCall ~= "" and pvp.lastCall or ("Hook: " .. (pvp.hookOk and "OK" or "Thiếu")))
             pvp.card.TextColor3 = mint
         end
     else
