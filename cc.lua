@@ -21,7 +21,7 @@ local Settings = {
     espFilter = "All",
     espHideSafe = false,
     pvpAim = false,
-    pvpFilter = "Enemy",
+    pvpFilter = "Pvp",
     pvpRange = 600,
     retryAfter = 12,
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.40", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.41", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -678,7 +678,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.40"
+    title.Text = "RADAR v4.41"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1070,7 +1070,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.40 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.41 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1694,6 +1694,10 @@ task.spawn(function()
             local _, root = actor()
             local bestP, bestPlr, bestD = nil, nil, Settings.pvpRange
             local myTeam = player.Team and player.Team.Name or ""
+            local myCrew = player:GetAttribute("Crew")
+            local mainGui = playerGui:FindFirstChild("Main")
+            local alliesCont = mainGui and mainGui:FindFirstChild("Allies")
+            alliesCont = alliesCont and alliesCont:FindFirstChild("Container")
             if root then
                 for _, plr in ipairs(Players:GetPlayers()) do
                     if plr ~= player then
@@ -1703,11 +1707,14 @@ task.spawn(function()
                         if hm and hm.Health > 0 and rt then
                             local tm = plr.Team and plr.Team.Name or ""
                             local sameMarine = (myTeam == "Marines" and tm == "Marines")
-                            local safe = plr:GetAttribute("InSafeZone") == true
-                            local noPvp = plr:GetAttribute("PvpDisabled") == true
+                            local sameCrew = (type(myCrew) == "string" and myCrew ~= "" and plr:GetAttribute("Crew") == myCrew)
+                            local inAllyUi = (alliesCont and alliesCont:FindFirstChild(plr.Name) ~= nil)
+                            local isAlly = sameMarine or sameCrew or inAllyUi
+                            local safe = (plr:GetAttribute("InSafeZone") == true) or (ch:GetAttribute("InSafeZone") == true)
+                            local noPvp = (plr:GetAttribute("PvpDisabled") == true) or (ch:GetAttribute("PvpDisabled") == true)
                             local ok = not safe
-                            if ok and Settings.pvpFilter == "Enemy" and sameMarine then ok = false end
-                            if ok and Settings.pvpFilter == "Pvp" and (sameMarine or noPvp) then ok = false end
+                            if ok and Settings.pvpFilter == "Enemy" and isAlly then ok = false end
+                            if ok and Settings.pvpFilter == "Pvp" and (isAlly or noPvp) then ok = false end
                             if ok then
                                 local d = (rt.Position - root.Position).Magnitude
                                 if d < bestD then bestD, bestP, bestPlr = d, rt, plr end
