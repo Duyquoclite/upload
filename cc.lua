@@ -21,7 +21,7 @@ local Settings = {
     espFilter = "All",
     espHideSafe = false,
     pvpAim = false,
-    pvpCam = false,
+    pvpCam = true,
     pvpRange = 1000,
     retryAfter = 12,
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.51", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.52", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -683,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.51"
+    title.Text = "RADAR v4.52"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1075,7 +1075,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.51 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.52 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1749,8 +1749,17 @@ Run:BindToRenderStep("__RdrCam", Enum.RenderPriority.Camera.Value + 1, function(
     if not alive or not Settings.pvpAim or not Settings.pvpCam then return end
     local p = pvp.state.part
     if not p or not p.Parent then return end
+    local tp = p.Position
     local cam = workspace.CurrentCamera
-    if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, p.Position) end
+    if cam then cam.CFrame = CFrame.lookAt(cam.CFrame.Position, tp) end
+    local hum, root = actor()
+    if hum and root and not hum.Sit and not hum.PlatformStand and not root.Anchored then
+        local mp = root.Position
+        local flat = Vector3.new(tp.X, mp.Y, tp.Z)
+        if (flat - mp).Magnitude > 0.5 then
+            root.CFrame = CFrame.lookAt(mp, flat)
+        end
+    end
 end)
 bind(gui.Destroying, function()
     pcall(function() Run:UnbindFromRenderStep("__RdrCam") end)
@@ -1814,8 +1823,8 @@ bind(Run.Heartbeat, function()
         if now >= pvp.nextUi then
             pvp.nextUi = now + 0.12
             local hm = bestPlr.Character:FindFirstChildOfClass("Humanoid")
-            pvp.card.Text = string.format("Đang ghim: %s\nKhoảng cách: %d m\nHP: %d/%d • Hook: %s",
-                bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0, pvp.hookOk and "OK" or "Thiếu")
+            pvp.card.Text = string.format("Đang ghim: %s\nKhoảng cách: %d m\nHP: %d/%d\nHook: %s • Cam: %s",
+                bestPlr.Name, math.floor(bestD + 0.5), hm and math.floor(hm.Health) or 0, hm and math.floor(hm.MaxHealth) or 0, pvp.hookOk and "OK" or "Thiếu", Settings.pvpCam and "BẬT" or "TẮT")
             pvp.card.TextColor3 = mint
         end
     else
