@@ -16,7 +16,7 @@ local Settings = {
     jumpMode = 0,
     infJump = false,
     fastDash = false,
-    flyMode = 0,
+    walkWater = false,
     espPlayers = true,
     espFilter = "All",
     espHideSafe = false,
@@ -86,7 +86,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.30", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.31", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -189,9 +189,9 @@ local speedBtn, paintSpeed = toggle(pageMove, "Speed", "Tốc chạy", 0, 0, 194
 local infJumpBtn, paintInfJump = toggle(pageMove, "InfJump", "Nhảy vô hạn", 0, 52, 194)
 local jumpBtn, paintJump = toggle(pageMove, "Jump", "Nhảy cao", 0, 104, 194, 72)
 local dashBtn, paintDash = toggle(pageMove, "Dash", "Lướt siêu nhanh", 202, 0, 194)
-local flyBtn, paintFly = toggle(pageMove, "Fly", "Bay nhanh", 202, 52, 194, 66)
+local waterBtn, paintWater = toggle(pageMove, "Water", "Đi trên biển", 202, 52, 194)
 
-local moveCard = text(pageMove, "MoveCard", "Tốc: TẮT • Bay: TẮT\nNhảy: TẮT • Lướt: TẮT", 202, 104, 194, 44, 11, mint)
+local moveCard = text(pageMove, "MoveCard", "Tốc: TẮT • Biển: TẮT\nNhảy: TẮT • Lướt: TẮT", 202, 104, 194, 44, 11, mint)
 moveCard.BackgroundTransparency = 0
 moveCard.BackgroundColor3 = card
 moveCard.TextWrapped = true
@@ -659,7 +659,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.30"
+    title.Text = "RADAR v4.31"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -701,7 +701,7 @@ if type(readfile) == "function" then
         local v10 = raw:match("jp=(%d)")
         local v11 = raw:match("infj=([01])")
         local v12 = raw:match("fdash=([01])")
-        local v13 = raw:match("fly=(%d)")
+        local v13 = raw:match("water=([01])")
         local v14 = raw:match("espp=([01])")
         local v15 = raw:match("espflt=(%a+)")
         local v16 = raw:match("espsafe=([01])")
@@ -718,7 +718,7 @@ if type(readfile) == "function" then
         if v10 then local n = tonumber(v10); if n and n >= 0 and n <= 2 then Settings.jumpMode = n end end
         if v11 then Settings.infJump = (v11 == "1") end
         if v12 then Settings.fastDash = (v12 == "1") end
-        if v13 then local n = tonumber(v13); if n and n >= 0 and n <= 2 then Settings.flyMode = n end end
+        if v13 then Settings.walkWater = (v13 == "1") end
         if v14 then Settings.espPlayers = (v14 == "1") end
         if v15 == "All" or v15 == "Enemy" or v15 == "Pvp" then Settings.espFilter = v15 end
         if v16 then Settings.espHideSafe = (v16 == "1") end
@@ -727,10 +727,10 @@ if type(readfile) == "function" then
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nfly=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
             Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.longRange and 1 or 0, Settings.attackTarget,
-            Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.flyMode,
+            Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.walkWater and 1 or 0,
             Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0, Settings.killAura and 1 or 0))
     end
 end
@@ -807,6 +807,9 @@ local function shutdown(clearCache)
     for _, connection in ipairs(connections) do connection:Disconnect() end
     for _, entry in pairs(fruits) do forgetLabel(entry) end
     for plr in pairs(plyEsp) do dropPlyEsp(plr) end
+    local mp = workspace:FindFirstChild("Map")
+    local wb = mp and mp:FindFirstChild("WaterBase-Plane")
+    if wb and wb:IsA("BasePart") then pcall(function() wb.CanCollide = false end) end
     table.clear(fruits)
     if gui.Parent then gui:Destroy() end
 end
@@ -1041,7 +1044,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.30 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.31 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1223,15 +1226,14 @@ local function drawFarmOpts()
 end
 local spdNames = {[0] = "TẮT", [1] = "Thỏ V4", [2] = "Siêu nhanh"}
 local jmpNames = {[0] = "TẮT", [1] = "Cao", [2] = "Siêu cao"}
-local flyNames = {[0] = "TẮT", [1] = "350", [2] = "600"}
 local function drawMoveOpts()
     paintSpeed(Settings.speedMode > 0, spdNames[Settings.speedMode], Settings.speedMode == 2 and amber or (Settings.speedMode == 1 and mint or edge))
     paintJump(Settings.jumpMode > 0, jmpNames[Settings.jumpMode], Settings.jumpMode == 2 and amber or (Settings.jumpMode == 1 and mint or edge))
-    paintFly(Settings.flyMode > 0, flyNames[Settings.flyMode], Settings.flyMode == 2 and amber or (Settings.flyMode == 1 and mint or edge))
+    paintWater(Settings.walkWater)
     paintInfJump(Settings.infJump)
     paintDash(Settings.fastDash)
-    moveCard.Text = string.format("Tốc: %s • Bay: %s\nNhảy: %s (%s) • Lướt: %s",
-        spdNames[Settings.speedMode], flyNames[Settings.flyMode], jmpNames[Settings.jumpMode],
+    moveCard.Text = string.format("Tốc: %s • Biển: %s\nNhảy: %s (%s) • Lướt: %s",
+        spdNames[Settings.speedMode], Settings.walkWater and "BẬT" or "TẮT", jmpNames[Settings.jumpMode],
         Settings.infJump and "VH" or "T", Settings.fastDash and "BẬT" or "TẮT")
 end
 local fltNames = {All = "Tất cả", Enemy = "Khác phe", Pvp = "Bật PvP"}
@@ -1408,11 +1410,16 @@ bind(dashBtn.Activated, function()
     saveCfg()
     setNotice(Settings.fastDash and "Đã bật Lướt siêu nhanh" or "Đã tắt Lướt siêu nhanh", Settings.fastDash and mint or muted, 3)
 end)
-bind(flyBtn.Activated, function()
-    Settings.flyMode = (Settings.flyMode + 1) % 3
+bind(waterBtn.Activated, function()
+    Settings.walkWater = not Settings.walkWater
     drawMoveOpts()
     saveCfg()
-    setNotice("Bay nhanh: " .. flyNames[Settings.flyMode], Settings.flyMode > 0 and mint or muted, 3)
+    if not Settings.walkWater then
+        local mp = workspace:FindFirstChild("Map")
+        local wb = mp and mp:FindFirstChild("WaterBase-Plane")
+        if wb and wb:IsA("BasePart") then pcall(function() wb.CanCollide = false end) end
+    end
+    setNotice(Settings.walkWater and "Đã bật Đi trên biển" or "Đã tắt Đi trên biển", Settings.walkWater and mint or muted, 3)
 end)
 local dashUntil, dashCd, dashDir = 0, 0, Vector3.zero
 local function triggerDash(hum, root)
@@ -1442,39 +1449,33 @@ bind(Input.JumpRequest, function()
 end)
 bind(Run.Heartbeat, function(dt)
     if not alive then return end
-    if Settings.speedMode == 0 and Settings.jumpMode == 0 and not Settings.fastDash and Settings.flyMode == 0 then return end
+    if Settings.speedMode == 0 and Settings.jumpMode == 0 and not Settings.fastDash and not Settings.walkWater then return end
     local hum, root = actor()
     if not hum or not root then return end
-    local dtc = math.min(dt, 0.05)
-    if Settings.flyMode > 0 and not hum.Sit then
-        local fspd = Settings.flyMode == 1 and 350 or 600
-        local cam = workspace.CurrentCamera
-        local move = Vector3.zero
-        if hum.MoveDirection.Magnitude > 0.05 and cam then
-            local cf = cam.CFrame
-            local fwd = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
-            local fDot = fwd.Magnitude > 0.01 and hum.MoveDirection.Unit:Dot(fwd.Unit) or 0
-            move = Vector3.new(hum.MoveDirection.X, cf.LookVector.Y * fDot, hum.MoveDirection.Z)
-        end
-        if Input:IsKeyDown(Enum.KeyCode.Space) then move = move + Vector3.new(0, 1, 0) end
-        if Input:IsKeyDown(Enum.KeyCode.LeftControl) or Input:IsKeyDown(Enum.KeyCode.C) then move = move - Vector3.new(0, 1, 0) end
-        root.AssemblyLinearVelocity = Vector3.zero
-        if move.Magnitude > 0.01 then
-            root.CFrame = root.CFrame + move.Unit * (fspd * dtc)
-        end
-    elseif Settings.speedMode > 0 and not hum.Sit then
-        local ws = Settings.speedMode == 1 and 95 or 120
-        local extra = Settings.speedMode == 1 and 180 or 420
-        pcall(function() hum.WalkSpeed = ws end)
-        if hum.MoveDirection.Magnitude > 0.05 then
-            root.CFrame = root.CFrame + hum.MoveDirection * (extra * dtc)
+    if Settings.walkWater then
+        local mp = workspace:FindFirstChild("Map")
+        local wb = mp and mp:FindFirstChild("WaterBase-Plane")
+        if wb and wb:IsA("BasePart") then
+            local can = root.Position.Y > wb.Position.Y - 2
+            if wb.CanCollide ~= can then wb.CanCollide = can end
         end
     end
     if Settings.jumpMode > 0 then
         local jv = Settings.jumpMode == 1 and 105 or 165
-        pcall(function() hum.UseJumpPower = true; hum.JumpPower = jv end)
+        if not hum.UseJumpPower then pcall(function() hum.UseJumpPower = true end) end
+        if hum.JumpPower ~= jv then pcall(function() hum.JumpPower = jv end) end
     end
-    if Settings.fastDash and not hum.Sit then
+    if root.Anchored or hum.PlatformStand or hum.Sit or hum.WalkSpeed <= 2 then return end
+    local dtc = math.min(dt, 0.05)
+    if Settings.speedMode > 0 then
+        local ws = Settings.speedMode == 1 and 95 or 120
+        local extra = Settings.speedMode == 1 and 180 or 420
+        if hum.WalkSpeed ~= ws then pcall(function() hum.WalkSpeed = ws end) end
+        if hum.MoveDirection.Magnitude > 0.05 then
+            root.CFrame = root.CFrame + hum.MoveDirection * (extra * dtc)
+        end
+    end
+    if Settings.fastDash then
         local hv = Vector3.new(root.AssemblyLinearVelocity.X, 0, root.AssemblyLinearVelocity.Z)
         if hv.Magnitude > 44 and time() >= dashCd then
             triggerDash(hum, root)
