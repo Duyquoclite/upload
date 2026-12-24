@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.72", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.73", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -471,6 +471,20 @@ local function isFruitTool(t)
     if not t:IsA("Tool") then return false end
     return t:GetAttribute("OriginalName") ~= nil or t:FindFirstChild("Fruit") ~= nil or t.Name:lower():match("[%s_%-]fruit$") ~= nil
 end
+;(function()
+    local hi = {
+        quake=1, buddha=1, love=1, spider=1, creation=1, sound=1, phoenix=1,
+        portal=1, rumble=1, lightning=1, pain=1, blizzard=1, gravity=1,
+        mammoth=1, ["t-rex"]=1, trex=1, dough=1, shadow=1, venom=1,
+        control=1, gas=1, spirit=1, leopard=1, tiger=1, yeti=1, kitsune=1, dragon=1,
+    }
+    Settings._high = function(t)
+        local p = tonumber(t:GetAttribute("Price") or t:GetAttribute("Cost") or t:GetAttribute("Value"))
+        if p and p >= 1000000 then return true end
+        local n = tostring(t:GetAttribute("OriginalName") or t.Name):lower():gsub("[%s_%-]*fruit$", ""):gsub("^%s+", ""):gsub("%s+$", "")
+        return hi[n] == 1 or n:find("dragon", 1, true) ~= nil
+    end
+end)()
 local huntToken = 0
 local function countFruits()
     local n = 0
@@ -495,7 +509,7 @@ local function storeFruits()
     if #list == 0 then return end
     storing = true
     task.spawn(function()
-        local storedAny, failedAny = false, false
+        local storedAny, keepHigh, hopLow = false, false, false
         for _, t in ipairs(list) do
             if not alive or hopping or reloading then break end
             if t.Parent == player:FindFirstChild("Backpack") or t.Parent == player.Character then
@@ -504,9 +518,14 @@ local function storeFruits()
                 task.wait(0.35)
                 if t.Parent == player:FindFirstChild("Backpack") or t.Parent == player.Character then
                     storeFailed[t] = true
-                    failedAny = true
-                    huntToken = huntToken + 1
-                    setNotice("Kho đầy (" .. fname .. ") — giữ trái, ko đổi server!", amber, 5)
+                    if Settings._high and Settings._high(t) then
+                        keepHigh = true
+                        huntToken = huntToken + 1
+                        setNotice("Kho đầy trái >= 1M (" .. fname .. ") — giữ trái!", amber, 5)
+                    else
+                        hopLow = true
+                        setNotice("Kho đầy (" .. fname .. " < 1M) — đổi server!", amber, 4)
+                    end
                 else
                     storedAny = true
                     setNotice("Đã cất trái: " .. fname, mint, 4)
@@ -514,7 +533,13 @@ local function storeFruits()
             end
         end
         storing = false
-        if storedAny and not failedAny and alive and Settings.autoHop and not hopping and not reloading and not bringing and countFruits() == 0 then
+        if keepHigh then return end
+        if hopLow and alive and not hopping and not reloading then
+            huntToken = huntToken + 1
+            startHop(Settings.hopMode)
+            return
+        end
+        if storedAny and alive and Settings.autoHop and not hopping and not reloading and not bringing and countFruits() == 0 then
             huntToken = huntToken + 1
             task.wait(1.5)
             if alive and Settings.autoHop and not hopping and not reloading and countFruits() == 0 then
@@ -684,7 +709,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.72"
+    title.Text = "RADAR v4.73"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1086,7 +1111,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.72 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.73 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -1190,11 +1215,11 @@ local function runAutoHunt()
     task.spawn(function()
         if Settings.autoMarine then joinMarines() end
         if not alive or tok ~= huntToken or not Settings.autoHop then return end
-        local function hasHeldFruit()
+        local function hasHeldHighFruit()
             for _, box in ipairs({player:FindFirstChild("Backpack"), player.Character}) do
                 if box then
                     for _, t in ipairs(box:GetChildren()) do
-                        if isFruitTool(t) then return true end
+                        if isFruitTool(t) and Settings._high and Settings._high(t) then return true end
                     end
                 end
             end
@@ -1206,8 +1231,8 @@ local function runAutoHunt()
             if n > 0 or bringing or storing then
                 setNotice(n > 0 and ("Đang thu trái (" .. n .. ")...") or "Đang cất trái...", mint, 2)
                 waitEnd = time() + 2.5
-            elseif hasHeldFruit() then
-                setNotice("Kho đầy — giữ trái trên người, dừng hop", amber, 2)
+            elseif hasHeldHighFruit() then
+                setNotice("Đang giữ trái >= 1M (kho đầy) — dừng hop", amber, 2)
                 waitEnd = time() + 3
             elseif time() >= waitEnd then
                 break
