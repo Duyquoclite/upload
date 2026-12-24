@@ -11,7 +11,7 @@ local Settings = {
     fastAttack = false,
     killAura = false,
     bringMob = false,
-    farmRange = 65,
+    longRange = true,
     attackTarget = "Enemies",
     speedMode = 0,
     jumpMode = 0,
@@ -90,7 +90,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.84", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.85", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -180,70 +180,7 @@ make("UIPadding", espCard, {PaddingTop = UDim.new(0, 8), PaddingLeft = UDim.new(
 
 local fastBtn, paintFast = toggle(pageFarm, "FastAtk", "Fast Attack", 0, 0, 194)
 local bringMobBtn, paintBringMob = toggle(pageFarm, "BringMob", "Gom quái gần", 0, 52, 194)
-local rangeBtn, paintRange
-;(function()
-    local box = make("Frame", pageFarm, {
-        Name = "Range", Position = offset(0, 104), Size = offset(194, 44),
-        BackgroundColor3 = card, BorderSizePixel = 0, Active = true,
-    })
-    round(box, 9)
-    text(box, "Caption", "Tầm đánh", 10, 3, 110, 18, 12, light)
-    local valLbl = text(box, "Val", "65 st", 120, 3, 64, 18, 12, mint)
-    valLbl.Font, valLbl.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Right
-    local track = make("Frame", box, {
-        Position = offset(10, 27), Size = offset(174, 8),
-        BackgroundColor3 = edge, BorderSizePixel = 0, Active = true,
-    })
-    round(track, 4)
-    local fill = make("Frame", track, {
-        Size = UDim2.new(0, 0, 1, 0), BackgroundColor3 = mint, BorderSizePixel = 0,
-    })
-    round(fill, 4)
-    local knob = make("Frame", track, {
-        AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.new(0, 0, 0.5, 0),
-        Size = offset(14, 14), BackgroundColor3 = light, BorderSizePixel = 0,
-    })
-    round(knob, 7)
-    local dragging = false
-    paintRange = function(v)
-        local n = math.clamp(math.floor((tonumber(v) or 65) + 0.5), 60, 600)
-        local a = (n - 60) / 540
-        fill.Size = UDim2.new(a, 0, 1, 0)
-        knob.Position = UDim2.new(a, 0, 0.5, 0)
-        valLbl.Text = n .. " st"
-    end
-    local function setFromX(px)
-        local ax, aw = track.AbsolutePosition.X, track.AbsoluteSize.X
-        if aw < 1 then return end
-        local a = math.clamp((px - ax) / aw, 0, 1)
-        local v = math.clamp(math.floor((60 + a * 540) / 5 + 0.5) * 5, 60, 600)
-        if v ~= Settings.farmRange then
-            Settings.farmRange = v
-            paintRange(v)
-        end
-    end
-    local function onBegin(inp)
-        if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-            dragging = true
-            setFromX(inp.Position.X)
-        end
-    end
-    bind(box.InputBegan, onBegin)
-    bind(track.InputBegan, onBegin)
-    bind(Input.InputChanged, function(inp)
-        if dragging and (inp.UserInputType == Enum.UserInputType.MouseMovement or inp.UserInputType == Enum.UserInputType.Touch) then
-            setFromX(inp.Position.X)
-        end
-    end)
-    bind(Input.InputEnded, function(inp)
-        if dragging and (inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch) then
-            dragging = false
-            saveCfg()
-            setNotice("Tầm đánh: " .. Settings.farmRange .. " st", mint, 2)
-        end
-    end)
-    rangeBtn = box
-end)()
+local rangeBtn, paintRange = toggle(pageFarm, "Range", "Đánh xa", 0, 104, 194)
 local targetBtn, paintTarget = toggle(pageFarm, "Target", "Mục tiêu", 202, 0, 194, 76)
 local killAuraBtn, paintKillAura = toggle(pageFarm, "KillAura", "Kill Aura", 202, 52, 194)
 
@@ -971,7 +908,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.84"
+    title.Text = "RADAR v4.85"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1022,14 +959,13 @@ if type(readfile) == "function" then
         local v19 = raw:match("pvpcam3=([012])")
         local v20 = raw:match("pvprng=(%d+)")
         local v21 = raw:match("rndsea=([01])")
-        local v22 = raw:match("farmrng=(%d+)")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
         if v4 == "Asc" or v4 == "Desc" then Settings.hopMode = v4 end
         if v5 then Settings.fastAttack = (v5 == "1") end
         if v6 then Settings.bringMob = (v6 == "1") end
-        if v7 then Settings.farmRange = (v7 == "1") and 65 or 60 end
+        if v7 then Settings.longRange = (v7 == "1") end
         if v8 == "Enemies" or v8 == "All" then Settings.attackTarget = v8 end
         if v9 then local n = tonumber(v9); if n and n >= 0 and n <= 2 then Settings.speedMode = n end end
         if v10 then local n = tonumber(v10); if n and n >= 0 and n <= 2 then Settings.jumpMode = n end end
@@ -1044,14 +980,13 @@ if type(readfile) == "function" then
         if v19 then local n = tonumber(v19); if n and n >= 0 and n <= 2 then Settings.pvpCam = n end end
         if v20 then local n = tonumber(v20); if n and n >= 200 and n <= 1000 then Settings.pvpRange = n end end
         if v21 then Settings.randomSea = (v21 == "1") end
-        if v22 then local n = tonumber(v22); if n and n >= 60 and n <= 600 then Settings.farmRange = n end end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nfarmrng=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvpcam3=%d\npvprng=%d\nrndsea=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvpcam3=%d\npvprng=%d\nrndsea=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
-            Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.farmRange, Settings.attackTarget,
+            Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.longRange and 1 or 0, Settings.attackTarget,
             Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.walkWater and 1 or 0,
             Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0, Settings.killAura and 1 or 0,
             Settings.pvpAim and 1 or 0, Settings.pvpCam, Settings.pvpRange, Settings.randomSea and 1 or 0))
@@ -1415,7 +1350,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.84 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.85 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -1461,7 +1396,7 @@ local function drawHopMode()
     paintHopMode(true, rnd and "Ngẫu nhiên" or "Ít người", rnd and mint or amber)
 end
 local function drawFarmOpts()
-    paintRange(Settings.farmRange)
+    paintRange(Settings.longRange)
     local all = Settings.attackTarget == "All"
     paintTarget(true, all and "Quái+Ng" or "Quái", all and amber or mint)
     paintKillAura(Settings.killAura)
@@ -1619,6 +1554,12 @@ bind(bringMobBtn.Activated, function()
     paintBringMob(Settings.bringMob)
     saveCfg()
     setNotice(Settings.bringMob and "Đã bật Gom quái gần" or "Đã tắt Gom quái", Settings.bringMob and mint or muted, 3)
+end)
+bind(rangeBtn.Activated, function()
+    Settings.longRange = not Settings.longRange
+    drawFarmOpts()
+    saveCfg()
+    setNotice(Settings.longRange and "Đã bật Đánh xa (300 st)" or "Đã tắt Đánh xa (60 st)", Settings.longRange and mint or muted, 3)
 end)
 bind(espPlyBtn.Activated, function()
     Settings.espPlayers = not Settings.espPlayers
@@ -2282,7 +2223,7 @@ local function collectTargets(root)
                 local tp = m:FindFirstChild("Head") or m:FindFirstChild("HumanoidRootPart")
                 if h and h.Health > 0 and tp and tp:IsA("BasePart") then
                     local d = (tp.Position - root.Position).Magnitude
-                    if d <= Settings.farmRange then
+                    if d <= (Settings.longRange and 300 or 60) then
                         hits[#hits + 1] = {m = m, p = tp, d = d}
                     end
                 end
@@ -2298,7 +2239,7 @@ local function bringNearbyMobs(root)
     local en = workspace:FindFirstChild("Enemies")
     if not en then return end
     if type(sethiddenproperty) == "function" then pcall(sethiddenproperty, player, "SimulationRadius", 1e9) end
-    local bestM, bestP, bestD = nil, nil, Settings.farmRange + 180
+    local bestM, bestP, bestD = nil, nil, (Settings.longRange and 300 or 60) + 180
     for _, m in ipairs(en:GetChildren()) do
         local h = m:FindFirstChildOfClass("Humanoid")
         local p = m:FindFirstChild("HumanoidRootPart")
@@ -2343,66 +2284,68 @@ local function equipWeapon(hum, char)
     return char:FindFirstChildOfClass("Tool") or cur
 end
 local inRangeCount = 0
-task.spawn(function()
-    while alive and gui.Parent == playerGui do
-        if Settings.fastAttack or Settings.killAura or Settings.bringMob then
-            local hum, root = actor()
-            if hum and root then
-                if Settings.killAura then
-                    if type(sethiddenproperty) == "function" then
-                        pcall(sethiddenproperty, player, "SimulationRadius", math.huge)
-                        pcall(sethiddenproperty, player, "MaxSimulationRadius", math.huge)
-                    end
-                    local en = workspace:FindFirstChild("Enemies")
-                    if en then
-                        local kr = Settings.farmRange
-                        for _, m in ipairs(en:GetChildren()) do
-                            local eh = m:FindFirstChildOfClass("Humanoid")
-                            local ep = m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("Head")
-                            if eh and eh.Health > 0 and ep and ep:IsA("BasePart") and (ep.Position - root.Position).Magnitude <= kr then
-                                pcall(function()
-                                    eh.Health = 0
-                                    eh:ChangeState(Enum.HumanoidStateType.Dead)
-                                    m:BreakJoints()
-                                end)
-                            end
-                        end
-                    end
-                end
-                if Settings.bringMob then bringNearbyMobs(root) end
-                local hits = collectTargets(root)
-                inRangeCount = #hits
-                if (Settings.fastAttack or Settings.killAura) and #hits > 0 then
-                    local char = player.Character
-                    local tool = char and (Settings.killAura and equipWeapon(hum, char) or char:FindFirstChildOfClass("Tool"))
-                    if tool then
-                        local ra, rh = getNetAttack()
-                        if ra and rh then
-                            local list = {}
-                            local cap = 15
-                            for i = 1, math.min(cap, #hits) do
-                                list[i] = {hits[i].m, hits[i].p}
-                            end
-                            local bursts = Settings.fastAttack and 3 or 1
-                            pcall(ra.FireServer, ra, 0)
-                            for _ = 1, bursts do
-                                pcall(rh.FireServer, rh, hits[1].p, list)
-                            end
-                        else
-                            pcall(tool.Activate, tool)
-                        end
-                    end
-                end
-            else
-                inRangeCount = 0
-            end
-            task.wait((Settings.fastAttack or Settings.killAura) and 0.025 or 0.08)
-        else
+;(function()
+    local nextBring = 0
+    bind(Run.Heartbeat, function()
+        if not alive or gui.Parent ~= playerGui then return end
+        if not (Settings.fastAttack or Settings.killAura or Settings.bringMob) then
             inRangeCount = 0
-            task.wait(0.3)
+            return
         end
-    end
-end)
+        local hum, root = actor()
+        if not hum or not root then
+            inRangeCount = 0
+            return
+        end
+        local rng = Settings.longRange and 300 or 60
+        if Settings.killAura then
+            if type(sethiddenproperty) == "function" then
+                pcall(sethiddenproperty, player, "SimulationRadius", math.huge)
+                pcall(sethiddenproperty, player, "MaxSimulationRadius", math.huge)
+            end
+            local en = workspace:FindFirstChild("Enemies")
+            if en then
+                for _, m in ipairs(en:GetChildren()) do
+                    local eh = m:FindFirstChildOfClass("Humanoid")
+                    local ep = m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("Head")
+                    if eh and eh.Health > 0 and ep and ep:IsA("BasePart") and (ep.Position - root.Position).Magnitude <= rng then
+                        pcall(function()
+                            eh.Health = 0
+                            eh:ChangeState(Enum.HumanoidStateType.Dead)
+                            m:BreakJoints()
+                        end)
+                    end
+                end
+            end
+        end
+        if Settings.bringMob and time() >= nextBring then
+            nextBring = time() + 0.1
+            bringNearbyMobs(root)
+        end
+        local hits = collectTargets(root)
+        inRangeCount = #hits
+        if (Settings.fastAttack or Settings.killAura) and #hits > 0 then
+            local char = player.Character
+            local tool = char and (Settings.killAura and equipWeapon(hum, char) or char:FindFirstChildOfClass("Tool"))
+            if tool then
+                local ra, rh = getNetAttack()
+                if ra and rh then
+                    local list = {}
+                    for i = 1, math.min(20, #hits) do
+                        list[i] = {hits[i].m, hits[i].p}
+                    end
+                    local pairsN = Settings.fastAttack and 2 or 1
+                    for _ = 1, pairsN do
+                        pcall(ra.FireServer, ra, 0)
+                        pcall(rh.FireServer, rh, hits[1].p, list)
+                    end
+                else
+                    pcall(tool.Activate, tool)
+                end
+            end
+        end
+    end)
+end)()
 if Settings.autoMarine or Settings.autoHop then runAutoHunt() end
 local nextClock = 0
 while alive and gui.Parent == playerGui do
@@ -2411,7 +2354,7 @@ while alive and gui.Parent == playerGui do
         local char = player.Character
         local tool = char and char:FindFirstChildOfClass("Tool")
         farmCard.Text = string.format("Vũ khí: %s • Tầm: %d st\nTrong tầm: %d",
-            tool and tool.Name or "Chưa cầm", Settings.farmRange, inRangeCount)
+            tool and tool.Name or "Chưa cầm", Settings.longRange and 300 or 60, inRangeCount)
         infoCard.Text = string.format("PlaceId: %s  •  Players: %d\nJobId: %s\nPhe: %s  •  Trái: %d",
             tostring(game.PlaceId), #Players:GetPlayers(), tostring(game.JobId),
             player.Team and player.Team.Name or "Chưa chọn", countFruits())
