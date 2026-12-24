@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.76", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.77", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -109,13 +109,13 @@ local function tabBtn(name, label, x, w)
     b.TextXAlignment = Enum.TextXAlignment.Center
     return b
 end
-local tabFruit = tabBtn("TabFruit", "Trái", 12, 54)
-local tabEsp = tabBtn("TabEsp", "ESP", 69, 48)
-local tabFarm = tabBtn("TabFarm", "Farm", 120, 52)
-local tabPvp = tabBtn("TabPvp", "PvP", 175, 48)
-local tabMove = tabBtn("TabMove", "Chỉ số", 226, 62)
-local tabServer = tabBtn("TabServer", "Server", 291, 60)
-local tabInfo = tabBtn("TabInfo", "Info", 354, 54)
+local tabFruit = tabBtn("TabFruit", "Trái", 12, 42)
+local tabEsp = tabBtn("TabEsp", "ESP", 114, 40)
+local tabFarm = tabBtn("TabFarm", "Farm", 157, 46)
+local tabPvp = tabBtn("TabPvp", "PvP", 206, 38)
+local tabMove = tabBtn("TabMove", "Chỉ số", 247, 54)
+local tabServer = tabBtn("TabServer", "Server", 304, 54)
+local tabInfo = tabBtn("TabInfo", "Info", 361, 47)
 
 local function makePage(name)
     return make("Frame", panel, {
@@ -245,8 +245,103 @@ local rlBtn2 = text(pageInfo, "Reload2", "Cập nhật Script", 202, 104, 194, 4
 cpBtn2.Font, cpBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 
+;(function()
+    local tb = tabBtn("TabStats", "Đã thu", 57, 54)
+    local pg = makePage("PageStats")
+    local hdr = text(pg, "StatHdr", "Đã cất: 0  •  Ko cất đc: 0", 0, 0, 318, 28, 12, light)
+    hdr.BackgroundTransparency, hdr.BackgroundColor3 = 0, card
+    round(hdr, 8)
+    make("UIPadding", hdr, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8)})
+    local clr = text(pg, "StatClr", "Xóa", 324, 0, 72, 28, 12, amber, true)
+    clr.Font, clr.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
+
+    local function makeList(name, x, titleTxt, col)
+        local box = make("Frame", pg, {
+            Name = name, Position = offset(x, 34), Size = offset(194, 120),
+            BackgroundColor3 = card, BorderSizePixel = 0, ClipsDescendants = true,
+        })
+        round(box, 9)
+        local cap = text(box, "Cap", titleTxt, 8, 4, 178, 18, 11, col)
+        cap.Font = Enum.Font.GothamBold
+        local sf = make("ScrollingFrame", box, {
+            Position = offset(6, 24), Size = offset(182, 92), BackgroundTransparency = 1,
+            BorderSizePixel = 0, ScrollBarThickness = 3, ScrollBarImageColor3 = edge,
+            CanvasSize = UDim2.fromOffset(0, 92), ScrollingDirection = Enum.ScrollingDirection.Y,
+        })
+        local lbl = make("TextLabel", sf, {
+            Size = UDim2.new(1, -6, 0, 92), BackgroundTransparency = 1, Text = "",
+            TextSize = 11, TextColor3 = light, Font = Enum.Font.GothamMedium,
+            TextXAlignment = Enum.TextXAlignment.Left, TextYAlignment = Enum.TextYAlignment.Top,
+            TextWrapped = true,
+        })
+        return cap, sf, lbl
+    end
+    local capOk, sfOk, lblOk = makeList("StatOk", 0, "Đã lưu trữ (0)", mint)
+    local capFail, sfFail, lblFail = makeList("StatFail", 202, "Ko lưu được (0)", amber)
+
+    local SF = "radar_fruit_stats.txt"
+    Settings._stats = {ok = {}, fail = {}}
+    local function saveStats()
+        if type(writefile) ~= "function" then return end
+        local out = {}
+        for k, v in pairs(Settings._stats.ok) do if v > 0 then out[#out + 1] = "S|" .. k .. "=" .. v end end
+        for k, v in pairs(Settings._stats.fail) do if v > 0 then out[#out + 1] = "F|" .. k .. "=" .. v end end
+        pcall(writefile, SF, table.concat(out, "\n"))
+    end
+    local function fmtMap(m, emptyTxt)
+        local arr, tot = {}, 0
+        for k, v in pairs(m) do
+            if v > 0 then arr[#arr + 1] = {k = k, v = v}; tot = tot + v end
+        end
+        table.sort(arr, function(a, b) return a.v ~= b.v and a.v > b.v or a.k < b.k end)
+        local lines = {}
+        for _, it in ipairs(arr) do lines[#lines + 1] = "• " .. it.k .. " x" .. it.v end
+        local h = math.max(88, math.max(1, #lines) * 15 + 10)
+        return tot, #lines > 0 and table.concat(lines, "\n") or emptyTxt, h
+    end
+    local function drawStats()
+        local okN, okTxt, okH = fmtMap(Settings._stats.ok, "Chưa có trái nào")
+        local fN, fTxt, fH = fmtMap(Settings._stats.fail, "Không có")
+        hdr.Text = string.format("Đã cất: %d  •  Ko cất đc: %d", okN, fN)
+        capOk.Text = "Đã lưu trữ (" .. okN .. ")"
+        capFail.Text = "Ko lưu được (" .. fN .. ")"
+        lblOk.Text, lblOk.Size, sfOk.CanvasSize = okTxt, UDim2.new(1, -6, 0, okH), UDim2.fromOffset(0, okH)
+        lblFail.Text, lblFail.Size, sfFail.CanvasSize = fTxt, UDim2.new(1, -6, 0, fH), UDim2.fromOffset(0, fH)
+        fruitNote.Text = string.format("Thu/Cất: Tự động  •  Hop: %ds\nĐã cất: %d  •  Ko cất: %d", Settings.hopDelay, okN, fN)
+    end
+    if type(readfile) == "function" then
+        local okR, raw = pcall(readfile, SF)
+        if okR and type(raw) == "string" then
+            for ln in raw:gmatch("[^\r\n]+") do
+                local tp, nm, cnt = ln:match("^([SF])|(.+)=(%d+)$")
+                local n = tonumber(cnt)
+                if tp and nm and n and n > 0 then
+                    local bucket = tp == "S" and Settings._stats.ok or Settings._stats.fail
+                    bucket[nm] = (bucket[nm] or 0) + n
+                end
+            end
+        end
+    end
+    Settings._addFruitStat = function(isOk, name)
+        local nm = tostring(name or "Fruit"):gsub("[|=\r\n]", " ")
+        local b = isOk and Settings._stats.ok or Settings._stats.fail
+        b[nm] = (b[nm] or 0) + 1
+        saveStats()
+        drawStats()
+    end
+    bind(clr.Activated, function()
+        Settings._stats = {ok = {}, fail = {}}
+        saveStats()
+        drawStats()
+        setNotice("Đã xóa thống kê trái", muted, 3)
+    end)
+    Settings._tabStats, Settings._pageStats = tb, pg
+    drawStats()
+end)()
+
 local tabs = {
     {btn = tabFruit, page = pageFruit},
+    {btn = Settings._tabStats, page = Settings._pageStats},
     {btn = tabEsp, page = pageEsp},
     {btn = tabFarm, page = pageFarm},
     {btn = tabPvp, page = pagePvp},
@@ -538,6 +633,7 @@ local function storeFruits()
                 task.wait(0.35)
                 if t.Parent == player:FindFirstChild("Backpack") or t.Parent == player.Character then
                     storeFailed[t] = true
+                    if Settings._addFruitStat then Settings._addFruitStat(false, fname) end
                     if Settings._high and Settings._high(t) then
                         keepHigh = true
                         huntToken = huntToken + 1
@@ -548,6 +644,7 @@ local function storeFruits()
                     end
                 else
                     storedAny = true
+                    if Settings._addFruitStat then Settings._addFruitStat(true, fname) end
                     setNotice("Đã cất trái: " .. fname, mint, 4)
                 end
             end
@@ -742,7 +839,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.76"
+    title.Text = "RADAR v4.77"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1142,7 +1239,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.76 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.77 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
