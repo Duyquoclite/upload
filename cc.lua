@@ -7,6 +7,10 @@ local Settings = {
     autoHop = false,
     hopMode = "Desc",
     hopDelay = 15,
+    fastAttack = false,
+    bringMob = false,
+    attackRange = 65,
+    attackTarget = "Enemies",
     retryAfter = 12,
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
 }
@@ -72,7 +76,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.16", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.17", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -92,9 +96,10 @@ local function tabBtn(name, label, x, w)
     b.TextXAlignment = Enum.TextXAlignment.Center
     return b
 end
-local tabFruit = tabBtn("TabFruit", "Trái Ác Quỷ", 12, 128)
-local tabServer = tabBtn("TabServer", "Server", 146, 128)
-local tabInfo = tabBtn("TabInfo", "Thông tin", 280, 128)
+local tabFruit = tabBtn("TabFruit", "Trái", 12, 95)
+local tabFarm = tabBtn("TabFarm", "Farm", 112, 95)
+local tabServer = tabBtn("TabServer", "Server", 212, 95)
+local tabInfo = tabBtn("TabInfo", "Thông tin", 312, 96)
 
 local function makePage(name)
     return make("Frame", panel, {
@@ -103,6 +108,7 @@ local function makePage(name)
     })
 end
 local pageFruit = makePage("PageFruit")
+local pageFarm = makePage("PageFarm")
 local pageServer = makePage("PageServer")
 local pageInfo = makePage("PageInfo")
 
@@ -138,6 +144,19 @@ local lowBtn = text(pageFruit, "HopLow", "Ít người", 302, 104, 94, 44, 12, l
 hopBtn.Font, hopBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 lowBtn.Font, lowBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 
+local fastBtn, paintFast = toggle(pageFarm, "FastAtk", "Fast Attack", 0, 0, 194)
+local bringMobBtn, paintBringMob = toggle(pageFarm, "BringMob", "Gom quái gần", 0, 52, 194)
+local rangeBtn, paintRange = toggle(pageFarm, "Range", "Tầm đánh", 0, 104, 194, 68)
+local targetBtn, paintTarget = toggle(pageFarm, "Target", "Mục tiêu", 202, 0, 194, 76)
+
+local farmCard = text(pageFarm, "FarmCard", "Vũ khí: ...\nTrong tầm: 0\nTầm: 65 studs", 202, 52, 194, 96, 12, mint)
+farmCard.BackgroundTransparency = 0
+farmCard.BackgroundColor3 = card
+farmCard.TextWrapped = true
+farmCard.TextTruncate = Enum.TextTruncate.None
+round(farmCard, 9)
+make("UIPadding", farmCard, {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10)})
+
 local loadBtn, paintAutoLoad = toggle(pageServer, "AutoLoad", "Auto load menu", 0, 0, 194)
 local marineBtn, paintMarine = toggle(pageServer, "AutoMarine", "Auto Hải Quân", 0, 52, 194)
 local uptime = text(pageServer, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 202, 0, 194, 96, 12, mint)
@@ -168,6 +187,7 @@ rlBtn2.Font, rlBtn2.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.C
 
 local tabs = {
     {btn = tabFruit, page = pageFruit},
+    {btn = tabFarm, page = pageFarm},
     {btn = tabServer, page = pageServer},
     {btn = tabInfo, page = pageInfo},
 }
@@ -462,7 +482,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.16 • " .. short) or "RADAR v4.16"
+    title.Text = compact and ("v4.17 • " .. short) or "RADAR v4.17"
     summary.Text = short
     if reloading or hopping or time() < statusHoldUntil then return end
     status.TextColor3 = muted
@@ -493,16 +513,28 @@ if type(readfile) == "function" then
         local v2 = raw:match("marine=([01])")
         local v3 = raw:match("autohop=([01])")
         local v4 = raw:match("hopmode=(%a+)")
+        local v5 = raw:match("fast=([01])")
+        local v6 = raw:match("bringmob=([01])")
+        local v7 = raw:match("range=(%d+)")
+        local v8 = raw:match("target=(%a+)")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
         if v4 == "Asc" or v4 == "Desc" then Settings.hopMode = v4 end
+        if v5 then Settings.fastAttack = (v5 == "1") end
+        if v6 then Settings.bringMob = (v6 == "1") end
+        if v7 then
+            local rn = tonumber(v7)
+            if rn == 50 or rn == 65 or rn == 85 or rn == 120 then Settings.attackRange = rn end
+        end
+        if v8 == "Enemies" or v8 == "All" then Settings.attackTarget = v8 end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s",
-            Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode))
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrange=%d\ntarget=%s",
+            Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
+            Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.attackRange, Settings.attackTarget))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -803,7 +835,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.16 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.17 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -971,11 +1003,19 @@ paintESP(Settings.esp)
 paintAutoLoad(Settings.autoLoad)
 paintMarine(Settings.autoMarine)
 paintAutoHop(Settings.autoHop)
+paintFast(Settings.fastAttack)
+paintBringMob(Settings.bringMob)
 local function drawHopMode()
     local rnd = Settings.hopMode == "Desc"
     paintHopMode(true, rnd and "Ngẫu nhiên" or "Ít người", rnd and mint or amber)
 end
+local function drawFarmOpts()
+    paintRange(true, tostring(Settings.attackRange) .. " st", mint)
+    local all = Settings.attackTarget == "All"
+    paintTarget(true, all and "Quái+Ng" or "Quái", all and amber or mint)
+end
 drawHopMode()
+drawFarmOpts()
 syncAutoLoad(true)
 local function joinMarines()
     if not alive or not Settings.autoMarine then return end
@@ -1054,11 +1094,136 @@ bind(hopModeBtn.Activated, function()
     saveCfg()
     setNotice("Kiểu auto hop: " .. (Settings.hopMode == "Desc" and "Ngẫu nhiên" or "Ít người"), mint, 3)
 end)
+bind(fastBtn.Activated, function()
+    Settings.fastAttack = not Settings.fastAttack
+    paintFast(Settings.fastAttack)
+    saveCfg()
+    setNotice(Settings.fastAttack and "Đã bật Fast Attack" or "Đã tắt Fast Attack", Settings.fastAttack and mint or muted, 3)
+end)
+bind(bringMobBtn.Activated, function()
+    Settings.bringMob = not Settings.bringMob
+    paintBringMob(Settings.bringMob)
+    saveCfg()
+    setNotice(Settings.bringMob and "Đã bật Gom quái gần" or "Đã tắt Gom quái", Settings.bringMob and mint or muted, 3)
+end)
+local rangeSteps = {50, 65, 85, 120}
+bind(rangeBtn.Activated, function()
+    local idx = 1
+    for i, v in ipairs(rangeSteps) do if v == Settings.attackRange then idx = i break end end
+    Settings.attackRange = rangeSteps[(idx % #rangeSteps) + 1]
+    drawFarmOpts()
+    saveCfg()
+    setNotice("Tầm đánh: " .. Settings.attackRange .. " studs", mint, 3)
+end)
+bind(targetBtn.Activated, function()
+    Settings.attackTarget = Settings.attackTarget == "Enemies" and "All" or "Enemies"
+    drawFarmOpts()
+    saveCfg()
+    setNotice("Mục tiêu: " .. (Settings.attackTarget == "All" and "Quái + Người" or "Chỉ Quái"), mint, 3)
+end)
+local function getNetAttack()
+    local rs = game:GetService("ReplicatedStorage")
+    local mods = rs:FindFirstChild("Modules")
+    local net = mods and mods:FindFirstChild("Net")
+    if not net then return nil, nil end
+    return net:FindFirstChild("RE/RegisterAttack"), net:FindFirstChild("RE/RegisterHit")
+end
+local function collectTargets(root)
+    local hits = {}
+    local function scan(folder, isChar)
+        if not folder then return end
+        for _, m in ipairs(folder:GetChildren()) do
+            if not isChar or m ~= player.Character then
+                local h = m:FindFirstChildOfClass("Humanoid")
+                local tp = m:FindFirstChild("Head") or m:FindFirstChild("HumanoidRootPart")
+                if h and h.Health > 0 and tp and tp:IsA("BasePart") then
+                    local d = (tp.Position - root.Position).Magnitude
+                    if d <= Settings.attackRange then
+                        hits[#hits + 1] = {m = m, p = tp, d = d}
+                    end
+                end
+            end
+        end
+    end
+    scan(workspace:FindFirstChild("Enemies"), false)
+    if Settings.attackTarget == "All" then scan(workspace:FindFirstChild("Characters"), true) end
+    table.sort(hits, function(a, b) return a.d < b.d end)
+    return hits
+end
+local function bringNearbyMobs(root)
+    local en = workspace:FindFirstChild("Enemies")
+    if not en then return end
+    if type(sethiddenproperty) == "function" then pcall(sethiddenproperty, player, "SimulationRadius", 1e9) end
+    local bestM, bestP, bestD = nil, nil, Settings.attackRange + 150
+    for _, m in ipairs(en:GetChildren()) do
+        local h = m:FindFirstChildOfClass("Humanoid")
+        local p = m:FindFirstChild("HumanoidRootPart")
+        if h and h.Health > 0 and p then
+            local d = (p.Position - root.Position).Magnitude
+            if d < bestD then bestM, bestP, bestD = m, p, d end
+        end
+    end
+    if not bestM then return end
+    local targetCF = bestP.CFrame
+    for _, m in ipairs(en:GetChildren()) do
+        if m ~= bestM and m.Name == bestM.Name then
+            local h = m:FindFirstChildOfClass("Humanoid")
+            local p = m:FindFirstChild("HumanoidRootPart")
+            if h and h.Health > 0 and p and not p.Anchored and (p.Position - targetCF.Position).Magnitude <= 250 then
+                pcall(function()
+                    p.CanCollide = false
+                    p.AssemblyLinearVelocity = Vector3.zero
+                    p.CFrame = targetCF
+                end)
+            end
+        end
+    end
+end
+local inRangeCount = 0
+task.spawn(function()
+    while alive and gui.Parent == playerGui do
+        if Settings.fastAttack or Settings.bringMob then
+            local hum, root = actor()
+            if hum and root then
+                if Settings.bringMob then bringNearbyMobs(root) end
+                local hits = collectTargets(root)
+                inRangeCount = #hits
+                if Settings.fastAttack and #hits > 0 then
+                    local char = player.Character
+                    local tool = char and char:FindFirstChildOfClass("Tool")
+                    if tool then
+                        local ra, rh = getNetAttack()
+                        if ra and rh then
+                            local list = {}
+                            for i = 1, math.min(6, #hits) do
+                                list[i] = {hits[i].m, hits[i].p}
+                            end
+                            pcall(ra.FireServer, ra, 0)
+                            pcall(rh.FireServer, rh, hits[1].p, list)
+                        else
+                            pcall(tool.Activate, tool)
+                        end
+                    end
+                end
+            else
+                inRangeCount = 0
+            end
+            task.wait(0.08)
+        else
+            inRangeCount = 0
+            task.wait(0.3)
+        end
+    end
+end)
 if Settings.autoMarine or Settings.autoHop then runAutoHunt() end
 local nextClock = 0
 while alive and gui.Parent == playerGui do
     if time() >= nextClock then
         updateUptime()
+        local char = player.Character
+        local tool = char and char:FindFirstChildOfClass("Tool")
+        farmCard.Text = string.format("Vũ khí: %s\nTrong tầm: %d\nTầm: %d studs",
+            tool and tool.Name or "Chưa cầm", inRangeCount, Settings.attackRange)
         infoCard.Text = string.format("PlaceId: %s  •  Players: %d\nJobId: %s\nPhe: %s  •  Trái: %d",
             tostring(game.PlaceId), #Players:GetPlayers(), tostring(game.JobId),
             player.Team and player.Team.Name or "Chưa chọn", countFruits())
