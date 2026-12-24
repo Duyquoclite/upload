@@ -6,6 +6,7 @@ local Settings = {
     autoMarine = true,
     autoHop = false,
     hopMode = "Desc",
+    randomSea = true,
     hopDelay = 15,
     fastAttack = false,
     killAura = false,
@@ -89,7 +90,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.81", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.82", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -150,13 +151,14 @@ local espButton, paintESP = toggle(pageFruit, "ESP", "ESP trái", 0, 0, 194)
 local autoHopBtn, paintAutoHop = toggle(pageFruit, "AutoHop", "Auto hop ko trái", 0, 52, 194)
 local hopModeBtn, paintHopMode = toggle(pageFruit, "HopMode", "Kiểu hop", 0, 104, 194, 78)
 
-local fruitNote = text(pageFruit, "FruitNote", "Thu trái: Tự động\nCất trái: Tự động\nDelay hop: 15s", 202, 0, 194, 96, 13, mint)
+local fruitNote = text(pageFruit, "FruitNote", "Thu/Cất: Tự động  •  Hop: 15s\nStored: 0  |  Failed: 0", 202, 0, 194, 44, 11, mint)
 fruitNote.BackgroundTransparency = 0
 fruitNote.BackgroundColor3 = card
 fruitNote.TextWrapped = true
 fruitNote.TextTruncate = Enum.TextTruncate.None
 round(fruitNote, 9)
-make("UIPadding", fruitNote, {PaddingLeft = UDim.new(0, 12), PaddingRight = UDim.new(0, 10)})
+make("UIPadding", fruitNote, {PaddingLeft = UDim.new(0, 10), PaddingRight = UDim.new(0, 8)})
+Settings._rndSeaBtn, Settings._paintRndSea = toggle(pageFruit, "RndSea", "Random Sea", 202, 52, 194)
 
 local hopBtn = text(pageFruit, "Hop", "Đổi server", 202, 104, 94, 44, 12, mint, true)
 local lowBtn = text(pageFruit, "HopLow", "Ít người", 302, 104, 94, 44, 12, light, true)
@@ -862,7 +864,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.81"
+    title.Text = "RADAR v4.82"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -912,6 +914,7 @@ if type(readfile) == "function" then
         local v18 = raw:match("pvpaim=([01])")
         local v19 = raw:match("pvpcam3=([012])")
         local v20 = raw:match("pvprng=(%d+)")
+        local v21 = raw:match("rndsea=([01])")
         if v1 then Settings.autoLoad = (v1 == "1") end
         if v2 then Settings.autoMarine = (v2 == "1") end
         if v3 then Settings.autoHop = (v3 == "1") end
@@ -932,16 +935,17 @@ if type(readfile) == "function" then
         if v18 then Settings.pvpAim = (v18 == "1") end
         if v19 then local n = tonumber(v19); if n and n >= 0 and n <= 2 then Settings.pvpCam = n end end
         if v20 then local n = tonumber(v20); if n and n >= 200 and n <= 1000 then Settings.pvpRange = n end end
+        if v21 then Settings.randomSea = (v21 == "1") end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvpcam3=%d\npvprng=%d",
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d\nhopmode=%s\nfast=%d\nbringmob=%d\nrngon=%d\ntarget=%s\nspd=%d\njp=%d\ninfj=%d\nfdash=%d\nwater=%d\nespp=%d\nespflt=%s\nespsafe=%d\nkaura=%d\npvpaim=%d\npvpcam3=%d\npvprng=%d\nrndsea=%d",
             Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0, Settings.hopMode,
             Settings.fastAttack and 1 or 0, Settings.bringMob and 1 or 0, Settings.longRange and 1 or 0, Settings.attackTarget,
             Settings.speedMode, Settings.jumpMode, Settings.infJump and 1 or 0, Settings.fastDash and 1 or 0, Settings.walkWater and 1 or 0,
             Settings.espPlayers and 1 or 0, Settings.espFilter, Settings.espHideSafe and 1 or 0, Settings.killAura and 1 or 0,
-            Settings.pvpAim and 1 or 0, Settings.pvpCam, Settings.pvpRange))
+            Settings.pvpAim and 1 or 0, Settings.pvpCam, Settings.pvpRange, Settings.randomSea and 1 or 0))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -1135,6 +1139,44 @@ local function startHop(sortOrder)
             activeBtn.Text = origTxt
             if msg and alive then setNotice(msg, col or amber, 5) end
         end
+        if Settings.randomSea then
+            local seaMap = {
+                [85211729168715] = 1, [2753915549] = 1,
+                [79091703265657] = 2, [4442272183] = 2,
+                [100117331123089] = 3, [7449423635] = 3,
+            }
+            local travel = {"TravelMain", "TravelDressrosa", "TravelZou"}
+            local cur = seaMap[game.PlaceId]
+            if cur then
+                local lv = 0
+                pcall(function() lv = player.Data.Level.Value end)
+                local pool = {1}
+                if lv == 0 or lv >= 700 then pool[#pool + 1] = 2 end
+                if lv == 0 or lv >= 1500 then pool[#pool + 1] = 3 end
+                local pick = pool[math.random(1, #pool)]
+                if pick ~= cur then
+                    local rem = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+                    local cf = rem and rem:FindFirstChild("CommF_")
+                    if cf then
+                        if Settings.autoLoad then syncAutoLoad() end
+                        activeBtn.Text = "Sea " .. pick .. "..."
+                        setNotice("Random Sea: chuyển sang Sea " .. pick .. "...", mint, 10)
+                        local done = false
+                        task.spawn(function()
+                            pcall(cf.InvokeServer, cf, travel[pick])
+                            done = true
+                        end)
+                        local tEnd = time() + 6
+                        while alive and time() < tEnd and not done do task.wait(0.15) end
+                        if alive then
+                            local waitTP = time() + 4
+                            while alive and time() < waitTP do task.wait(0.15) end
+                        end
+                        if not alive then return finish() end
+                    end
+                end
+            end
+        end
         local visited = loadVisited()
         local sb = findSB()
         local picks = sb and querySB(sb, visited) or nil
@@ -1264,7 +1306,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.81 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.82 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -1296,6 +1338,13 @@ paintESP(Settings.esp)
 paintAutoLoad(Settings.autoLoad)
 paintMarine(Settings.autoMarine)
 paintAutoHop(Settings.autoHop)
+Settings._paintRndSea(Settings.randomSea)
+bind(Settings._rndSeaBtn.Activated, function()
+    Settings.randomSea = not Settings.randomSea
+    Settings._paintRndSea(Settings.randomSea)
+    saveCfg()
+    setNotice(Settings.randomSea and "Đã bật Random Sea 1/2/3" or "Đã tắt Random Sea (giữ Sea hiện tại)", Settings.randomSea and mint or muted, 3)
+end)
 paintFast(Settings.fastAttack)
 paintBringMob(Settings.bringMob)
 local function drawHopMode()
@@ -1423,6 +1472,13 @@ end)
 bind(autoHopBtn.Activated, function()
     Settings.autoHop = not Settings.autoHop
     paintAutoHop(Settings.autoHop)
+Settings._paintRndSea(Settings.randomSea)
+bind(Settings._rndSeaBtn.Activated, function()
+    Settings.randomSea = not Settings.randomSea
+    Settings._paintRndSea(Settings.randomSea)
+    saveCfg()
+    setNotice(Settings.randomSea and "Đã bật Random Sea 1/2/3" or "Đã tắt Random Sea (giữ Sea hiện tại)", Settings.randomSea and mint or muted, 3)
+end)
     saveCfg()
     if Settings.autoHop then
         runAutoHunt()
