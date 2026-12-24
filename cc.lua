@@ -4,6 +4,8 @@ local Settings = {
     esp = true,
     collect = false,
     autoLoad = true,
+    autoMarine = true,
+    autoHop = false,
     speed = 1000, -- studs per second
     retryAfter = 12,          -- seconds before trying an inaccessible fruit again
     folders = { Fruits = true, SpawnedFruits = true, DroppedFruits = true },
@@ -53,7 +55,7 @@ local function round(obj, px)
     make("UICorner", obj, {CornerRadius = UDim.new(0, px)})
 end
 local panel = make("Frame", gui, {
-    Name = "Panel", Size = offset(280, 372), BackgroundColor3 = ink,
+    Name = "Panel", Size = offset(280, 472), BackgroundColor3 = ink,
     BorderSizePixel = 0, Active = true, ClipsDescendants = true,
 })
 round(panel, 14)
@@ -71,7 +73,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.10", 14, 5, 101, 36, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.11", 14, 5, 101, 36, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 120, 6, 32, 32, 13, amber, true)
@@ -101,13 +103,15 @@ end
 local espButton, paintESP = toggle("ESP", "ESP trái", 48)
 local autoButton, paintAuto = toggle("Collect", "Tự nhặt trái", 98)
 local loadBtn, paintAutoLoad = toggle("AutoLoad", "Auto load menu", 148)
-local summary = text(panel, "Summary", "", 15, 197, 250, 24, 14, light)
-local status = text(panel, "Status", "", 15, 221, 250, 23, 12, muted)
-local uptime = text(panel, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 15, 246, 250, 68, 13, mint)
+local marineBtn, paintMarine = toggle("AutoMarine", "Auto Hải Quân", 198)
+local autoHopBtn, paintAutoHop = toggle("AutoHop", "Auto hop ko trái", 248)
+local summary = text(panel, "Summary", "", 15, 297, 250, 24, 14, light)
+local status = text(panel, "Status", "", 15, 321, 250, 23, 12, muted)
+local uptime = text(panel, "Uptime", "Server Uptime: ...\nTime in Server: ...\nFist/Chalice: ...", 15, 346, 250, 68, 13, mint)
 uptime.TextWrapped = true
 uptime.TextTruncate = Enum.TextTruncate.None
-local hopBtn = text(panel, "Hop", "Đổi server", 12, 320, 124, 38, 13, mint, true)
-local lowBtn = text(panel, "HopLow", "Ít người", 144, 320, 124, 38, 13, light, true)
+local hopBtn = text(panel, "Hop", "Đổi server", 12, 420, 124, 38, 13, mint, true)
+local lowBtn = text(panel, "HopLow", "Ít người", 144, 420, 124, 38, 13, light, true)
 hopBtn.Font, hopBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 lowBtn.Font, lowBtn.TextXAlignment = Enum.Font.GothamBold, Enum.TextXAlignment.Center
 local reloading, hopping, statusHoldUntil = false, false, 0
@@ -145,7 +149,7 @@ local compact = false
 local function layout(x, y)
     local bounds = gui.AbsoluteSize
     if bounds.X < 1 or bounds.Y < 1 then return end
-    local height = compact and 44 or 372
+    local height = compact and 44 or 472
     scale.Scale = math.min(1, bounds.X / 280, bounds.Y / height)
     panel.Size = offset(280, height)
     panel.Position = offset(
@@ -384,7 +388,7 @@ local function refresh()
     end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = compact and ("v4.10 • " .. short) or "RADAR v4.10"
+    title.Text = compact and ("v4.11 • " .. short) or "RADAR v4.11"
     summary.Text = short
     if reloading or hopping or time() < statusHoldUntil then return end
     status.TextColor3 = muted
@@ -418,13 +422,18 @@ local CFG_FILE = "radar_cfg.txt"
 if type(readfile) == "function" then
     local ok, raw = pcall(readfile, CFG_FILE)
     if ok and type(raw) == "string" then
-        local v = raw:match("autoload=([01])")
-        if v then Settings.autoLoad = (v == "1") end
+        local v1 = raw:match("autoload=([01])")
+        local v2 = raw:match("marine=([01])")
+        local v3 = raw:match("autohop=([01])")
+        if v1 then Settings.autoLoad = (v1 == "1") end
+        if v2 then Settings.autoMarine = (v2 == "1") end
+        if v3 then Settings.autoHop = (v3 == "1") end
     end
 end
 local function saveCfg()
     if type(writefile) == "function" then
-        pcall(writefile, CFG_FILE, "autoload=" .. (Settings.autoLoad and "1" or "0"))
+        pcall(writefile, CFG_FILE, string.format("autoload=%d\nmarine=%d\nautohop=%d",
+            Settings.autoLoad and 1 or 0, Settings.autoMarine and 1 or 0, Settings.autoHop and 1 or 0))
     end
 end
 local qfn = queue_on_teleport or queueonteleport or (syn and syn.queue_on_teleport) or (fluxus and fluxus.queue_on_teleport)
@@ -733,7 +742,7 @@ bind(copyBtn.Activated, function()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.10 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.11 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -898,7 +907,84 @@ bind(gui.Destroying, stopFn)
 paintESP(Settings.esp)
 paintAuto(Settings.collect)
 paintAutoLoad(Settings.autoLoad)
+paintMarine(Settings.autoMarine)
+paintAutoHop(Settings.autoHop)
 syncAutoLoad(true)
+local huntToken = 0
+local function countFruits()
+    local n = 0
+    for item, entry in pairs(fruits) do
+        if fruitPart(item) == entry.part then n = n + 1 end
+    end
+    return n
+end
+local function joinMarines()
+    if not alive or not Settings.autoMarine then return end
+    if player.Team and (player.Team.Name == "Marines" or player.Team.Name == "Pirates") and player.Character then return end
+    setNotice("Đang chọn phe Hải Quân...", amber, 6)
+    local rs = game:GetService("ReplicatedStorage")
+    local rem = rs:FindFirstChild("Remotes")
+    local cf = rem and rem:FindFirstChild("CommF_")
+    local waitLim = time() + 6
+    while alive and not cf and time() < waitLim do
+        task.wait(0.25)
+        rem = rs:FindFirstChild("Remotes")
+        cf = rem and rem:FindFirstChild("CommF_")
+    end
+    if not alive or not cf then return end
+    for _ = 1, 3 do
+        if not alive or (player.Team and player.Team.Name == "Marines") then break end
+        pcall(cf.InvokeServer, cf, "SetTeam", "Marines")
+        task.wait(0.6)
+    end
+    local charLim = time() + 5
+    while alive and time() < charLim and not (player.Character and player.Character:FindFirstChild("HumanoidRootPart")) do
+        task.wait(0.2)
+    end
+end
+local function runAutoHunt()
+    huntToken = huntToken + 1
+    local tok = huntToken
+    task.spawn(function()
+        if Settings.autoMarine then joinMarines() end
+        if not alive or tok ~= huntToken or not Settings.autoHop then return end
+        local waitEnd = time() + 2.2
+        while alive and tok == huntToken and Settings.autoHop and time() < waitEnd do
+            setNotice(string.format("Quét trái (%.0fs)...", math.ceil(waitEnd - time())), muted, 1)
+            task.wait(0.25)
+        end
+        if not alive or tok ~= huntToken or not Settings.autoHop or hopping or reloading then return end
+        local n = countFruits()
+        if n > 0 then
+            setNotice("Có " .. n .. " trái — giữ server!", mint, 6)
+        else
+            setNotice("Không có trái — tự đổi server...", amber, 4)
+            startHop("Asc")
+        end
+    end)
+end
+bind(marineBtn.Activated, function()
+    Settings.autoMarine = not Settings.autoMarine
+    paintMarine(Settings.autoMarine)
+    saveCfg()
+    if Settings.autoMarine then
+        task.spawn(joinMarines)
+    else
+        setNotice("Đã tắt auto Hải Quân", muted, 3)
+    end
+end)
+bind(autoHopBtn.Activated, function()
+    Settings.autoHop = not Settings.autoHop
+    paintAutoHop(Settings.autoHop)
+    saveCfg()
+    if Settings.autoHop then
+        runAutoHunt()
+    else
+        huntToken = huntToken + 1
+        setNotice("Đã tắt auto hop", muted, 3)
+    end
+end)
+if Settings.autoMarine or Settings.autoHop then runAutoHunt() end
 local nextClock = 0
 while alive and gui.Parent == playerGui do
     if time() >= nextClock then
