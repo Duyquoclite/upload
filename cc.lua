@@ -89,7 +89,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.58", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.59", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -683,7 +683,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.58"
+    title.Text = "RADAR v4.59"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1077,7 +1077,7 @@ local function doCopy()
     local rf, st = game:GetService("ReplicatedFirst"), game:GetService("Stats")
     local dgt, tNow, sNow, eNow, cNow, kNow = workspace.DistributedGameTime, time(), workspace:GetServerTimeNow(), os.time(), os.clock(), tick()
     local out = {
-        string.format("v4.58 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
+        string.format("v4.59 PlaceId=%s JobId=%s Players=%d", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers()),
         string.format("DGT=%.2f time=%.2f os.time=%d os.clock=%.2f tick=%.2f Now=%.2f", dgt, tNow, eNow, cNow, kNow, sNow),
         string.format("d(DGT-time)=%.2f d(Now-os)=%.2f first=%.2f cli=%.2f", dgt - tNow, sNow - eNow, first, math.max(0, tNow - first)),
         string.format("ClockTime=%.2f TimeOfDay=%s Moon=%s MAP=%s", lgt.ClockTime, tostring(lgt.TimeOfDay), tostring(lgt:GetAttribute("MoonPhase")), tostring(workspace:GetAttribute("MAP") or lgt:GetAttribute("MAP"))),
@@ -1721,27 +1721,6 @@ pvp.installHook = function()
             end
             return oldNc(self, ...)
         end
-        if self == workspace and (m == "Raycast" or m == "FindPartOnRayWithIgnoreList" or m == "FindPartOnRayWithWhitelist" or m == "FindPartOnRay") then
-            local ap = pvp.aimPos(p, st)
-            local argc = select("#", ...)
-            local args = {...}
-            local hitRay = false
-            if m == "Raycast" and argc >= 2 and typeof(args[1]) == "Vector3" and typeof(args[2]) == "Vector3" and args[2].Magnitude >= 120 then
-                local d = ap - args[1]
-                if d.Magnitude > 0.05 then args[2] = d.Unit * args[2].Magnitude; hitRay = true end
-            elseif m ~= "Raycast" and argc >= 1 and typeof(args[1]) == "Ray" and args[1].Direction.Magnitude >= 120 then
-                local r = args[1]
-                local d = ap - r.Origin
-                if d.Magnitude > 0.05 then args[1] = Ray.new(r.Origin, d.Unit * r.Direction.Magnitude); hitRay = true end
-            end
-            if hitRay then
-                inNc = true
-                local okR, resR = pcall(oldNc, self, table.unpack(args, 1, argc))
-                inNc = false
-                if okR then return resR end
-            end
-            return oldNc(self, ...)
-        end
         if m ~= "FireServer" and m ~= "InvokeServer" then return oldNc(self, ...) end
         if typeof(self) == "Instance" then
             local cn = self.ClassName
@@ -1751,18 +1730,16 @@ pvp.installHook = function()
                     local ch = st.char
                     local p1 = self.Parent
                     local p2 = p1 and p1.Parent
-                    local isTool = ch and (p1 == ch or p2 == ch)
-                    local isNet = p1 and p1.Name == "Net" and not n:match("Move") and not n:match("Sync") and not n:match("Anim") and not n:match("Sound") and not n:match("Pos") and not n:match("Dodge") and not n:match("Dash") and not n:match("Jump") and not n:match("Swim")
+                    local p3 = p2 and p2.Parent
+                    local p4 = p3 and p3.Parent
+                    local isTool = ch and (p1 == ch or p2 == ch or p3 == ch or p4 == ch)
                     local argc = select("#", ...)
                     local args = {...}
                     local a1 = type(args[1]) == "string" and args[1]:lower() or ""
-                    local isComm = (n == "CommE")
-                    if isComm and a1 ~= "" then
-                        for _, w in ipairs({"dodge","dash","soru","ken","buso","move","walk","jump","run","swim","fly","stance","equip","mouse","body","vel"}) do
-                            if a1:find(w, 1, true) then isComm = false; break end
-                        end
-                    end
-                    if isTool or isNet or isComm then
+                    local skillKeys = {z=1, x=1, c=1, v=1, f=1, tap=1, skill=1, click=1, shoot=1, slash=1}
+                    local isCommSkill = (n == "CommE") and skillKeys[a1] == 1
+                    local isNet = p1 and p1.Name == "Net" and (n:find("Skill", 1, true) or n:find("Shoot", 1, true) or n:find("Fire", 1, true) or n:find("Aim", 1, true) or n:find("Cast", 1, true))
+                    if isTool or isCommSkill or isNet then
                         local changed = false
                         local okP = pcall(function()
                             local myPos = st.myPos
