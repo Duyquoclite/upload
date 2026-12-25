@@ -90,7 +90,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.89", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.90", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -908,7 +908,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.89"
+    title.Text = "RADAR v4.90"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1350,7 +1350,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.89 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.90 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -2285,76 +2285,24 @@ local function equipWeapon(hum, char)
 end
 local inRangeCount = 0
 ;(function()
-    local nextBring, nextScan, nextAnim = 0, 0, 0
-    local ctrls = setmetatable({}, {__mode = "v"})
-    local function findControllers()
-        if #ctrls > 0 or type(getgc) ~= "function" then return end
-        local ok, gc = pcall(getgc, true)
-        if not ok or type(gc) ~= "table" then return end
-        for _, v in ipairs(gc) do
-            if type(v) == "table" then
-                local ac = rawget(v, "activeController")
-                if type(ac) == "table" and rawget(ac, "timeToNextAttack") ~= nil then
-                    ctrls[#ctrls + 1] = v
-                    if #ctrls >= 4 then break end
-                elseif rawget(v, "timeToNextAttack") ~= nil and type(rawget(v, "attack")) == "function" then
-                    ctrls[#ctrls + 1] = v
-                    if #ctrls >= 4 then break end
+    local hookedAnim = setmetatable({}, {__mode = "k"})
+    local function watchAnim(char)
+        if not char then return end
+        task.defer(function()
+            local hum = char:WaitForChild("Humanoid", 5)
+            local anim = hum and hum:WaitForChild("Animator", 5)
+            if not anim or hookedAnim[anim] then return end
+            hookedAnim[anim] = true
+            bind(anim.AnimationPlayed, function(tr)
+                if alive and Settings.fastAttack and (tr.Priority == Enum.AnimationPriority.Action or tr.Priority == Enum.AnimationPriority.Action2) then
+                    pcall(tr.AdjustSpeed, tr, 3)
                 end
-            end
-        end
+            end)
+        end)
     end
-    local function patchControllers(rng)
-        for _, c in ipairs(ctrls) do
-            local ac = rawget(c, "activeController") or c
-            if type(ac) == "table" then
-                if rawget(ac, "timeToNextAttack") ~= nil then ac.timeToNextAttack = 0 end
-                if rawget(ac, "timeToNextBlock") ~= nil then ac.timeToNextBlock = 0 end
-                if rawget(ac, "blocking") ~= nil then ac.blocking = false end
-                if rawget(ac, "focusStart") ~= nil then ac.focusStart = 0 end
-                if rawget(ac, "hitboxMagnitude") ~= nil then ac.hitboxMagnitude = rng end
-            end
-        end
-    end
-    local function resetToolCooldown(tool)
-        if not tool or type(getconnections) ~= "function" then return end
-        local getup = (debug and debug.getupvalues) or getupvalues
-        local setup = (debug and debug.setupvalue) or setupvalue
-        if type(getup) ~= "function" or type(setup) ~= "function" then return end
-        local ck, tk, tm = os.clock(), tick(), time()
-        local okC, conns = pcall(getconnections, tool.Activated)
-        if not okC or type(conns) ~= "table" then return end
-        for _, cn in ipairs(conns) do
-            local fn = cn and cn.Function
-            if type(fn) == "function" then
-                local okU, uvs = pcall(getup, fn)
-                if okU and type(uvs) == "table" then
-                    for idx, uv in pairs(uvs) do
-                        if type(uv) == "number" and uv > 0 and (math.abs(uv - ck) < 5 or math.abs(uv - tk) < 5 or math.abs(uv - tm) < 5) then
-                            pcall(setup, fn, idx, 0)
-                        elseif type(uv) == "table" then
-                            if rawget(uv, "timeToNextAttack") ~= nil then uv.timeToNextAttack = 0 end
-                            if rawget(uv, "lastAttack") ~= nil then uv.lastAttack = 0 end
-                            if rawget(uv, "debounce") == true then uv.debounce = false end
-                        end
-                    end
-                end
-            end
-        end
-    end
-    local function fireTapAttack(tool, root)
-        resetToolCooldown(tool)
-        local hits = collectTargets(root)
-        if #hits > 0 then
-            local ra, rh = getNetAttack()
-            if ra and rh then
-                local list = {}
-                for i = 1, math.min(20, #hits) do list[i] = {hits[i].m, hits[i].p} end
-                pcall(ra.FireServer, ra, 0)
-                pcall(rh.FireServer, rh, hits[1].p, list)
-            end
-        end
-    end
+    if player.Character then watchAnim(player.Character) end
+    bind(player.CharacterAdded, watchAnim)
+
     bind(Input.InputBegan, function(inp, gpe)
         if not alive or not Settings.fastAttack then return end
         if inp.UserInputType ~= Enum.UserInputType.MouseButton1 and inp.UserInputType ~= Enum.UserInputType.Touch then return end
@@ -2363,102 +2311,76 @@ local inRangeCount = 0
         local tool = char and char:FindFirstChildOfClass("Tool")
         local hum, root = actor()
         if tool and not isFruitTool(tool) and hum and root then
-            fireTapAttack(tool, root)
-            for _, c in ipairs(ctrls) do
-                local ac = rawget(c, "activeController") or c
-                if type(ac) == "table" and type(rawget(ac, "attack")) == "function" then
-                    pcall(ac.attack, ac)
+            local hits = collectTargets(root)
+            if #hits > 0 then
+                local ra, rh = getNetAttack()
+                if ra and rh then
+                    local list = {}
+                    for i = 1, math.min(15, #hits) do list[i] = {hits[i].m, hits[i].p} end
+                    pcall(ra.FireServer, ra, 0)
+                    pcall(rh.FireServer, rh, hits[1].p, list)
                 end
             end
         end
     end)
-    bind(Run.Heartbeat, function()
-        if not alive or gui.Parent ~= playerGui then return end
-        if not (Settings.fastAttack or Settings.killAura or Settings.bringMob) then
-            inRangeCount = 0
-            return
-        end
-        local hum, root = actor()
-        if not hum or not root then
-            inRangeCount = 0
-            return
-        end
-        local rng = Settings.longRange and 300 or 60
-        if Settings.fastAttack then
-            local now = time()
-            if #ctrls == 0 and now >= nextScan then
-                nextScan = now + 3
-                findControllers()
-            end
-            patchControllers(rng)
-            local char = player.Character
-            if char and char:GetAttribute("AttackCooldown") ~= nil and char:GetAttribute("AttackCooldown") ~= 0 then
-                pcall(char.SetAttribute, char, "AttackCooldown", 0)
-            end
-            local tool = char and char:FindFirstChildOfClass("Tool")
-            if tool and not isFruitTool(tool) then resetToolCooldown(tool) end
-            local anim = hum:FindFirstChildOfClass("Animator")
-            if anim then
-                for _, tr in ipairs(anim:GetPlayingAnimationTracks()) do
-                    if tr.Priority == Enum.AnimationPriority.Action or tr.Priority == Enum.AnimationPriority.Action2 then
-                        if tr.Speed < 3 then pcall(tr.AdjustSpeed, tr, 3.5) end
-                    end
-                end
-            end
-        end
-        if Settings.killAura then
-            if type(sethiddenproperty) == "function" then
-                pcall(sethiddenproperty, player, "SimulationRadius", math.huge)
-                pcall(sethiddenproperty, player, "MaxSimulationRadius", math.huge)
-            end
-            local en = workspace:FindFirstChild("Enemies")
-            if en then
-                for _, m in ipairs(en:GetChildren()) do
-                    local eh = m:FindFirstChildOfClass("Humanoid")
-                    local ep = m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("Head")
-                    if eh and eh.Health > 0 and ep and ep:IsA("BasePart") and (ep.Position - root.Position).Magnitude <= rng then
-                        pcall(function()
-                            eh.Health = 0
-                            eh:ChangeState(Enum.HumanoidStateType.Dead)
-                            m:BreakJoints()
-                        end)
-                    end
-                end
-            end
-        end
-        if Settings.bringMob and time() >= nextBring then
-            nextBring = time() + 0.1
-            bringNearbyMobs(root)
-        end
-        local hits = collectTargets(root)
-        inRangeCount = #hits
-        if (Settings.fastAttack or Settings.killAura) and #hits > 0 then
-            local char = player.Character
-            local tool = char and (Settings.killAura and equipWeapon(hum, char) or char:FindFirstChildOfClass("Tool"))
-            if tool then
-                if Settings.fastAttack and time() >= nextAnim then
-                    nextAnim = time() + 0.09
-                    for _, c in ipairs(ctrls) do
-                        local ac = rawget(c, "activeController") or c
-                        if type(ac) == "table" and type(rawget(ac, "attack")) == "function" then
-                            pcall(ac.attack, ac)
+
+    task.spawn(function()
+        local nextBring = 0
+        while alive and gui.Parent == playerGui do
+            if Settings.fastAttack or Settings.killAura or Settings.bringMob then
+                local hum, root = actor()
+                if hum and root then
+                    local rng = Settings.longRange and 300 or 60
+                    if Settings.killAura then
+                        if type(sethiddenproperty) == "function" then
+                            pcall(sethiddenproperty, player, "SimulationRadius", math.huge)
+                            pcall(sethiddenproperty, player, "MaxSimulationRadius", math.huge)
+                        end
+                        local en = workspace:FindFirstChild("Enemies")
+                        if en then
+                            for _, m in ipairs(en:GetChildren()) do
+                                local eh = m:FindFirstChildOfClass("Humanoid")
+                                local ep = m:FindFirstChild("HumanoidRootPart") or m:FindFirstChild("Head")
+                                if eh and eh.Health > 0 and ep and ep:IsA("BasePart") and (ep.Position - root.Position).Magnitude <= rng then
+                                    pcall(function()
+                                        eh.Health = 0
+                                        eh:ChangeState(Enum.HumanoidStateType.Dead)
+                                        m:BreakJoints()
+                                    end)
+                                end
+                            end
                         end
                     end
-                end
-                local ra, rh = getNetAttack()
-                if ra and rh then
-                    local list = {}
-                    for i = 1, math.min(20, #hits) do
-                        list[i] = {hits[i].m, hits[i].p}
+                    if Settings.bringMob and time() >= nextBring then
+                        nextBring = time() + 0.15
+                        bringNearbyMobs(root)
                     end
-                    local pairsN = Settings.fastAttack and 3 or 1
-                    for _ = 1, pairsN do
-                        pcall(ra.FireServer, ra, 0)
-                        pcall(rh.FireServer, rh, hits[1].p, list)
+                    local hits = collectTargets(root)
+                    inRangeCount = #hits
+                    if (Settings.fastAttack or Settings.killAura) and #hits > 0 then
+                        local char = player.Character
+                        local tool = char and (Settings.killAura and equipWeapon(hum, char) or char:FindFirstChildOfClass("Tool"))
+                        if tool then
+                            local ra, rh = getNetAttack()
+                            if ra and rh then
+                                local list = {}
+                                for i = 1, math.min(15, #hits) do
+                                    list[i] = {hits[i].m, hits[i].p}
+                                end
+                                pcall(ra.FireServer, ra, 0)
+                                pcall(rh.FireServer, rh, hits[1].p, list)
+                            else
+                                pcall(tool.Activate, tool)
+                            end
+                        end
                     end
                 else
-                    pcall(tool.Activate, tool)
+                    inRangeCount = 0
                 end
+                task.wait(0.05)
+            else
+                inRangeCount = 0
+                task.wait(0.25)
             end
         end
     end)
