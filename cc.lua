@@ -90,7 +90,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.85", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.86", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -908,7 +908,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.85"
+    title.Text = "RADAR v4.86"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1350,7 +1350,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.85 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.86 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -1706,20 +1706,83 @@ bind(gui.Destroying, function()
     for _, c in ipairs(charConns) do pcall(function() c:Disconnect() end) end
     charConns = {}
 end)
-pcall(function() Run:UnbindFromRenderStep("__RdrSpd") end)
-Run:BindToRenderStep("__RdrSpd", Enum.RenderPriority.Camera.Value - 1, function(dt)
-    if not alive or Settings.speedMode == 0 then return end
-    local hum, root = actor()
-    if not hum or not root or root.Anchored or hum.PlatformStand or hum.Sit or hum.WalkSpeed <= 2 then return end
-    local md = hum.MoveDirection
-    if md.Magnitude <= 0.05 then return end
-    for _, ch in ipairs(root:GetChildren()) do
-        if ch:IsA("BodyVelocity") and ch.MaxForce.Magnitude > 10 and ch.Velocity.Magnitude > 5 then return end
-        if ch:IsA("LinearVelocity") and ch.Enabled and ch.MaxForce > 10 and ch.VectorVelocity.Magnitude > 5 then return end
+;(function()
+    local hooked = setmetatable({}, {__mode = "k"})
+    local activeTouch = {}
+    local function isDashBtn(b)
+        if not b:IsA("GuiButton") then return false end
+        local n = b.Name:lower()
+        if n:find("dash", 1, true) or n:find("dodge", 1, true) then return true end
+        local t = (b:IsA("TextButton") and b.Text or ""):lower()
+        if t:find("dash", 1, true) or t:find("l\198\176\225\187\155t", 1, true) then return true end
+        for _, c in ipairs(b:GetDescendants()) do
+            if c:IsA("TextLabel") then
+                local ct = c.Text:lower()
+                if ct:find("dash", 1, true) or ct:find("l\198\176\225\187\155t", 1, true) then return true end
+            end
+        end
+        return false
     end
-    local extra = Settings.speedMode == 2 and 155 or 85
-    root.CFrame = root.CFrame + md.Unit * (extra * math.min(dt, 0.05))
-end)
+    local function watchBtn(b)
+        if hooked[b] or not isDashBtn(b) then return end
+        hooked[b] = true
+        bind(b.InputBegan, function(inp)
+            if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
+                activeTouch[inp] = true
+                Settings._dashHeld = true
+            end
+        end)
+        bind(b.InputEnded, function(inp)
+            if activeTouch[inp] then
+                activeTouch[inp] = nil
+                if not next(activeTouch) then Settings._dashHeld = false end
+            end
+        end)
+    end
+    for _, d in ipairs(playerGui:GetDescendants()) do watchBtn(d) end
+    bind(playerGui.DescendantAdded, function(d) task.defer(watchBtn, d) end)
+    bind(Input.InputEnded, function(inp)
+        if activeTouch[inp] then
+            activeTouch[inp] = nil
+            if not next(activeTouch) then Settings._dashHeld = false end
+        end
+    end)
+end)()
+pcall(function() Run:UnbindFromRenderStep("__RdrSpd") end)
+;(function()
+    local nextDodge = 0
+    Run:BindToRenderStep("__RdrSpd", Enum.RenderPriority.Camera.Value - 1, function(dt)
+        if not alive then return end
+        local holdingDash = Settings.fastDash and (Settings._dashHeld or Input:IsKeyDown(Enum.KeyCode.Q))
+        if not holdingDash and Settings.speedMode == 0 then return end
+        local hum, root = actor()
+        if not hum or not root or root.Anchored or hum.PlatformStand or hum.Sit then return end
+        if holdingDash then
+            local md = hum.MoveDirection
+            local lv = root.CFrame.LookVector
+            local dir = md.Magnitude > 0.05 and Vector3.new(md.X, 0, md.Z) or Vector3.new(lv.X, 0, lv.Z)
+            if dir.Magnitude > 0.01 then
+                root.CFrame = root.CFrame + dir.Unit * (175 * math.min(dt, 0.05))
+            end
+            if time() >= nextDodge then
+                nextDodge = time() + 0.25
+                local rem = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
+                local ce = rem and rem:FindFirstChild("CommE")
+                if ce then pcall(ce.FireServer, ce, "Dodge") end
+            end
+            return
+        end
+        if hum.WalkSpeed <= 2 then return end
+        local md = hum.MoveDirection
+        if md.Magnitude <= 0.05 then return end
+        for _, ch in ipairs(root:GetChildren()) do
+            if ch:IsA("BodyVelocity") and ch.MaxForce.Magnitude > 10 and ch.Velocity.Magnitude > 5 then return end
+            if ch:IsA("LinearVelocity") and ch.Enabled and ch.MaxForce > 10 and ch.VectorVelocity.Magnitude > 5 then return end
+        end
+        local extra = Settings.speedMode == 2 and 155 or 85
+        root.CFrame = root.CFrame + md.Unit * (extra * math.min(dt, 0.05))
+    end)
+end)()
 bind(speedBtn.Activated, function()
     Settings.speedMode = (Settings.speedMode + 1) % 3
     drawMoveOpts()
