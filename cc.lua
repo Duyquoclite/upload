@@ -90,7 +90,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.86", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.87", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -908,7 +908,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.86"
+    title.Text = "RADAR v4.87"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1350,7 +1350,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.86 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.87 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -1642,6 +1642,7 @@ local function boostMover(ch)
         return nil
     end
     if ch:IsA("BodyVelocity") then
+        if Settings._onDashPulse then Settings._onDashPulse() end
         local lock = false
         local function fix()
             if lock or not alive or not Settings.fastDash or not ch.Parent then return end
@@ -1651,6 +1652,7 @@ local function boostMover(ch)
         fix()
         ch:GetPropertyChangedSignal("Velocity"):Connect(fix)
     elseif ch:IsA("LinearVelocity") then
+        if Settings._onDashPulse then Settings._onDashPulse() end
         local lock = false
         local function fix()
             if lock or not alive or not Settings.fastDash or not ch.Parent then return end
@@ -1691,7 +1693,10 @@ local function hookChar(char)
                 if Settings.fastDash then applyDashAttr(char) end
             end))
             table.insert(charConns, char:GetAttributeChangedSignal("DashCooldown"):Connect(function()
-                if alive and Settings.fastDash then applyDashAttr(char) end
+                if alive and Settings.fastDash then
+                    if Settings._onDashPulse then Settings._onDashPulse() end
+                    applyDashAttr(char)
+                end
             end))
             if Settings.fastDash then
                 for _, ch in ipairs(root:GetChildren()) do boostMover(ch) end
@@ -1707,46 +1712,42 @@ bind(gui.Destroying, function()
     charConns = {}
 end)
 ;(function()
-    local hooked = setmetatable({}, {__mode = "k"})
-    local activeTouch = {}
-    local function isDashBtn(b)
-        if not b:IsA("GuiButton") then return false end
-        local n = b.Name:lower()
-        if n:find("dash", 1, true) or n:find("dodge", 1, true) then return true end
-        local t = (b:IsA("TextButton") and b.Text or ""):lower()
-        if t:find("dash", 1, true) or t:find("l\198\176\225\187\155t", 1, true) then return true end
-        for _, c in ipairs(b:GetDescendants()) do
-            if c:IsA("TextLabel") then
-                local ct = c.Text:lower()
-                if ct:find("dash", 1, true) or ct:find("l\198\176\225\187\155t", 1, true) then return true end
-            end
+    local touches = {}
+    local function isOverOwnUI(pos)
+        local function hit(f)
+            if not f or not f.Visible then return false end
+            local p, s = f.AbsolutePosition, f.AbsoluteSize
+            return pos.X >= p.X and pos.X <= p.X + s.X and pos.Y >= p.Y and pos.Y <= p.Y + s.Y
         end
-        return false
+        return hit(panel) or hit(miniBtn)
     end
-    local function watchBtn(b)
-        if hooked[b] or not isDashBtn(b) then return end
-        hooked[b] = true
-        bind(b.InputBegan, function(inp)
-            if inp.UserInputType == Enum.UserInputType.MouseButton1 or inp.UserInputType == Enum.UserInputType.Touch then
-                activeTouch[inp] = true
-                Settings._dashHeld = true
-            end
-        end)
-        bind(b.InputEnded, function(inp)
-            if activeTouch[inp] then
-                activeTouch[inp] = nil
-                if not next(activeTouch) then Settings._dashHeld = false end
-            end
-        end)
-    end
-    for _, d in ipairs(playerGui:GetDescendants()) do watchBtn(d) end
-    bind(playerGui.DescendantAdded, function(d) task.defer(watchBtn, d) end)
-    bind(Input.InputEnded, function(inp)
-        if activeTouch[inp] then
-            activeTouch[inp] = nil
-            if not next(activeTouch) then Settings._dashHeld = false end
+    bind(Input.TouchStarted, function(inp)
+        if not alive then return end
+        local p, sw = inp.Position, gui.AbsoluteSize.X
+        if sw > 0 and p.X > sw * 0.45 and not isOverOwnUI(p) then
+            touches[inp] = time()
         end
     end)
+    local function endTouch(inp)
+        touches[inp] = nil
+        if Settings._dashTouch == inp then
+            Settings._dashTouch = nil
+            Settings._dashHeld = false
+        end
+    end
+    bind(Input.TouchEnded, endTouch)
+    bind(Input.InputEnded, endTouch)
+    Settings._onDashPulse = function()
+        if not Settings.fastDash or Settings._dashHeld then return end
+        local best, bestT = nil, 0
+        for inp, t0 in pairs(touches) do
+            if t0 > bestT then best, bestT = inp, t0 end
+        end
+        if best then
+            Settings._dashTouch = best
+            Settings._dashHeld = true
+        end
+    end
 end)()
 pcall(function() Run:UnbindFromRenderStep("__RdrSpd") end)
 ;(function()
