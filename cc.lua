@@ -90,7 +90,7 @@ local function text(parent, name, value, x, y, width, height, size, color, butto
     return obj
 end
 local SCRIPT_URL = "https://raw.githubusercontent.com/Duyquoclite/upload/main/cc.lua"
-local title = text(panel, "Drag", "RADAR v4.87", 14, 5, 220, 34, 15, mint)
+local title = text(panel, "Drag", "RADAR v4.88", 14, 5, 220, 34, 15, mint)
 title.Font = Enum.Font.GothamBold
 title.Active = true
 local copyBtn = text(panel, "CopyLog", "CP", 260, 6, 32, 32, 13, amber, true)
@@ -908,7 +908,7 @@ local function refresh()
     if not storing then storeFruits() end
     local short = count .. " trái"
     if nearest then short = short .. "  •  " .. meters(closest) end
-    title.Text = "RADAR v4.87"
+    title.Text = "RADAR v4.88"
     miniBtn.Text = count > 0 and ("R\n" .. count) or "R"
     miniBtn.TextSize = count > 0 and 13 or 18
     miniStroke.Color = count > 0 and amber or mint
@@ -1350,7 +1350,7 @@ local function doCopy()
     end)
     local h, r = actor()
     local out = {
-        string.format("v4.87 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
+        string.format("v4.88 PlaceId=%s JobId=%s Players=%d Ping=%.0fms", tostring(game.PlaceId), tostring(game.JobId), #Players:GetPlayers(), ping),
         string.format("PvP aim=%s cam=%s range=%d target=%s ws=%.0f ps=%s anc=%s", tostring(Settings.pvpAim), tostring(Settings.pvpCam), Settings.pvpRange, pvp.state.part and pvp.state.part.Parent.Name or "none", h and h.WalkSpeed or -1, tostring(h and h.PlatformStand or false), tostring(r and r.Anchored or false)),
     }
     pcall(function()
@@ -1642,7 +1642,6 @@ local function boostMover(ch)
         return nil
     end
     if ch:IsA("BodyVelocity") then
-        if Settings._onDashPulse then Settings._onDashPulse() end
         local lock = false
         local function fix()
             if lock or not alive or not Settings.fastDash or not ch.Parent then return end
@@ -1652,7 +1651,6 @@ local function boostMover(ch)
         fix()
         ch:GetPropertyChangedSignal("Velocity"):Connect(fix)
     elseif ch:IsA("LinearVelocity") then
-        if Settings._onDashPulse then Settings._onDashPulse() end
         local lock = false
         local function fix()
             if lock or not alive or not Settings.fastDash or not ch.Parent then return end
@@ -1693,10 +1691,7 @@ local function hookChar(char)
                 if Settings.fastDash then applyDashAttr(char) end
             end))
             table.insert(charConns, char:GetAttributeChangedSignal("DashCooldown"):Connect(function()
-                if alive and Settings.fastDash then
-                    if Settings._onDashPulse then Settings._onDashPulse() end
-                    applyDashAttr(char)
-                end
+                if alive and Settings.fastDash then applyDashAttr(char) end
             end))
             if Settings.fastDash then
                 for _, ch in ipairs(root:GetChildren()) do boostMover(ch) end
@@ -1711,79 +1706,20 @@ bind(gui.Destroying, function()
     for _, c in ipairs(charConns) do pcall(function() c:Disconnect() end) end
     charConns = {}
 end)
-;(function()
-    local touches = {}
-    local function isOverOwnUI(pos)
-        local function hit(f)
-            if not f or not f.Visible then return false end
-            local p, s = f.AbsolutePosition, f.AbsoluteSize
-            return pos.X >= p.X and pos.X <= p.X + s.X and pos.Y >= p.Y and pos.Y <= p.Y + s.Y
-        end
-        return hit(panel) or hit(miniBtn)
-    end
-    bind(Input.TouchStarted, function(inp)
-        if not alive then return end
-        local p, sw = inp.Position, gui.AbsoluteSize.X
-        if sw > 0 and p.X > sw * 0.45 and not isOverOwnUI(p) then
-            touches[inp] = time()
-        end
-    end)
-    local function endTouch(inp)
-        touches[inp] = nil
-        if Settings._dashTouch == inp then
-            Settings._dashTouch = nil
-            Settings._dashHeld = false
-        end
-    end
-    bind(Input.TouchEnded, endTouch)
-    bind(Input.InputEnded, endTouch)
-    Settings._onDashPulse = function()
-        if not Settings.fastDash or Settings._dashHeld then return end
-        local best, bestT = nil, 0
-        for inp, t0 in pairs(touches) do
-            if t0 > bestT then best, bestT = inp, t0 end
-        end
-        if best then
-            Settings._dashTouch = best
-            Settings._dashHeld = true
-        end
-    end
-end)()
 pcall(function() Run:UnbindFromRenderStep("__RdrSpd") end)
-;(function()
-    local nextDodge = 0
-    Run:BindToRenderStep("__RdrSpd", Enum.RenderPriority.Camera.Value - 1, function(dt)
-        if not alive then return end
-        local holdingDash = Settings.fastDash and (Settings._dashHeld or Input:IsKeyDown(Enum.KeyCode.Q))
-        if not holdingDash and Settings.speedMode == 0 then return end
-        local hum, root = actor()
-        if not hum or not root or root.Anchored or hum.PlatformStand or hum.Sit then return end
-        if holdingDash then
-            local md = hum.MoveDirection
-            local lv = root.CFrame.LookVector
-            local dir = md.Magnitude > 0.05 and Vector3.new(md.X, 0, md.Z) or Vector3.new(lv.X, 0, lv.Z)
-            if dir.Magnitude > 0.01 then
-                root.CFrame = root.CFrame + dir.Unit * (175 * math.min(dt, 0.05))
-            end
-            if time() >= nextDodge then
-                nextDodge = time() + 0.25
-                local rem = game:GetService("ReplicatedStorage"):FindFirstChild("Remotes")
-                local ce = rem and rem:FindFirstChild("CommE")
-                if ce then pcall(ce.FireServer, ce, "Dodge") end
-            end
-            return
-        end
-        if hum.WalkSpeed <= 2 then return end
-        local md = hum.MoveDirection
-        if md.Magnitude <= 0.05 then return end
-        for _, ch in ipairs(root:GetChildren()) do
-            if ch:IsA("BodyVelocity") and ch.MaxForce.Magnitude > 10 and ch.Velocity.Magnitude > 5 then return end
-            if ch:IsA("LinearVelocity") and ch.Enabled and ch.MaxForce > 10 and ch.VectorVelocity.Magnitude > 5 then return end
-        end
-        local extra = Settings.speedMode == 2 and 155 or 85
-        root.CFrame = root.CFrame + md.Unit * (extra * math.min(dt, 0.05))
-    end)
-end)()
+Run:BindToRenderStep("__RdrSpd", Enum.RenderPriority.Camera.Value - 1, function(dt)
+    if not alive or Settings.speedMode == 0 then return end
+    local hum, root = actor()
+    if not hum or not root or root.Anchored or hum.PlatformStand or hum.Sit or hum.WalkSpeed <= 2 then return end
+    local md = hum.MoveDirection
+    if md.Magnitude <= 0.05 then return end
+    for _, ch in ipairs(root:GetChildren()) do
+        if ch:IsA("BodyVelocity") and ch.MaxForce.Magnitude > 10 and ch.Velocity.Magnitude > 5 then return end
+        if ch:IsA("LinearVelocity") and ch.Enabled and ch.MaxForce > 10 and ch.VectorVelocity.Magnitude > 5 then return end
+    end
+    local extra = Settings.speedMode == 2 and 155 or 85
+    root.CFrame = root.CFrame + md.Unit * (extra * math.min(dt, 0.05))
+end)
 bind(speedBtn.Activated, function()
     Settings.speedMode = (Settings.speedMode + 1) % 3
     drawMoveOpts()
@@ -2349,7 +2285,37 @@ local function equipWeapon(hum, char)
 end
 local inRangeCount = 0
 ;(function()
-    local nextBring = 0
+    local nextBring, nextScan, nextAnim = 0, 0, 0
+    local ctrls = setmetatable({}, {__mode = "v"})
+    local function findControllers()
+        if #ctrls > 0 or type(getgc) ~= "function" then return end
+        local ok, gc = pcall(getgc, true)
+        if not ok or type(gc) ~= "table" then return end
+        for _, v in ipairs(gc) do
+            if type(v) == "table" then
+                local ac = rawget(v, "activeController")
+                if type(ac) == "table" and rawget(ac, "timeToNextAttack") ~= nil then
+                    ctrls[#ctrls + 1] = v
+                    if #ctrls >= 4 then break end
+                elseif rawget(v, "timeToNextAttack") ~= nil and type(rawget(v, "attack")) == "function" then
+                    ctrls[#ctrls + 1] = v
+                    if #ctrls >= 4 then break end
+                end
+            end
+        end
+    end
+    local function patchControllers(rng)
+        for _, c in ipairs(ctrls) do
+            local ac = rawget(c, "activeController") or c
+            if type(ac) == "table" then
+                if rawget(ac, "timeToNextAttack") ~= nil then ac.timeToNextAttack = 0 end
+                if rawget(ac, "timeToNextBlock") ~= nil then ac.timeToNextBlock = 0 end
+                if rawget(ac, "blocking") ~= nil then ac.blocking = false end
+                if rawget(ac, "focusStart") ~= nil then ac.focusStart = 0 end
+                if rawget(ac, "hitboxMagnitude") ~= nil then ac.hitboxMagnitude = rng end
+            end
+        end
+    end
     bind(Run.Heartbeat, function()
         if not alive or gui.Parent ~= playerGui then return end
         if not (Settings.fastAttack or Settings.killAura or Settings.bringMob) then
@@ -2362,6 +2328,18 @@ local inRangeCount = 0
             return
         end
         local rng = Settings.longRange and 300 or 60
+        if Settings.fastAttack then
+            local now = time()
+            if #ctrls == 0 and now >= nextScan then
+                nextScan = now + 3
+                findControllers()
+            end
+            patchControllers(rng)
+            local char = player.Character
+            if char and char:GetAttribute("AttackCooldown") ~= nil and char:GetAttribute("AttackCooldown") ~= 0 then
+                pcall(char.SetAttribute, char, "AttackCooldown", 0)
+            end
+        end
         if Settings.killAura then
             if type(sethiddenproperty) == "function" then
                 pcall(sethiddenproperty, player, "SimulationRadius", math.huge)
@@ -2392,13 +2370,22 @@ local inRangeCount = 0
             local char = player.Character
             local tool = char and (Settings.killAura and equipWeapon(hum, char) or char:FindFirstChildOfClass("Tool"))
             if tool then
+                if Settings.fastAttack and time() >= nextAnim then
+                    nextAnim = time() + 0.09
+                    for _, c in ipairs(ctrls) do
+                        local ac = rawget(c, "activeController") or c
+                        if type(ac) == "table" and type(rawget(ac, "attack")) == "function" then
+                            pcall(ac.attack, ac)
+                        end
+                    end
+                end
                 local ra, rh = getNetAttack()
                 if ra and rh then
                     local list = {}
                     for i = 1, math.min(20, #hits) do
                         list[i] = {hits[i].m, hits[i].p}
                     end
-                    local pairsN = Settings.fastAttack and 2 or 1
+                    local pairsN = Settings.fastAttack and 3 or 1
                     for _ = 1, pairsN do
                         pcall(ra.FireServer, ra, 0)
                         pcall(rh.FireServer, rh, hits[1].p, list)
